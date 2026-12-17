@@ -9,8 +9,9 @@ const weekLabel = (s) => `${fmtDate(s.start)} to ${fmtDate(s.end)}, ${s.end.slic
 
 let S, H, world, byCode = {}, mode = "lights", sortK = "trend", sortAsc = false;
 
-const yoyColor = d3.scaleDiverging([-0.2, 0, 0.2], t => d3.interpolateRgbBasis(["#7c95ff", "#1a2338", "#ffb547"])(t)).clamp(true);
-const qColor = {good: "#5fd39a", fair: "#e8c25a", low: "#e0745a", none: "#3a4560"};
+const yoyColor = d3.scaleDiverging([-0.2, 0, 0.2], t => d3.interpolateRgbBasis(["#8ea7ff", "#1b1b20", "#f0a13a"])(t)).clamp(true);
+const qColor = {good: "#d8d1c2", fair: "#8a857a", low: "#4a4740", none: "#1d1d22"};
+const qWord = {good: "most of it", fair: "about half", low: "little", none: "none"};
 
 async function load() {
   const get = p => fetch(p).then(r => { if (!r.ok) throw new Error(p + " " + r.status); return r.json(); });
@@ -30,17 +31,14 @@ function hero() {
   const usable = S.countries.filter(c => c.quality === "good" || c.quality === "fair").length;
   const up = byCode[S.risers[0]], down = byCode[S.fallers[0]];
   const brighter = ranked.filter(c => c.yoy > 0).length;
+  const wk = S.week.split("-W")[1].replace(/^0/, "");
+  $("dateline").innerHTML = `<b>Week ${wk}</b>, ${esc(weekLabel(S))} &nbsp;·&nbsp; ${S.days_available} of 7 nights &nbsp;·&nbsp; ${usable} of ${S.countries.length} countries clear enough to read`;
   $("headline").textContent = up && down
-    ? `${up.name} brightened most this month, ${down.name} dimmed most`
-    : `Night lights for week ${S.week.split("-W")[1]}`;
-  $("dek").textContent = `Satellite readings for ${weekLabel(S)}. ${brighter} of ${ranked.length} countries with a full year of comparable data are brighter than the same weeks last year.`;
-  const figs = [
-    [usable + " of " + S.countries.length, "countries clear enough to measure this week"],
-    up ? [`<span class="up">${pct(up.yoy)}</span>`, `${esc(up.name)}, biggest riser`] : null,
-    down ? [`<span class="down">${pct(down.yoy)}</span>`, `${esc(down.name)}, biggest faller`] : null,
-    [`${S.days_available}/7`, "nights of satellite passes in the week"],
-  ].filter(Boolean);
-  $("figures").innerHTML = figs.map(([b, s]) => `<div class="fig"><b>${b}</b><span>${s}</span></div>`).join("");
+    ? `${up.name} is ${Math.abs(up.yoy * 100).toFixed(0)}% brighter than a year ago. ${down.name} is ${Math.abs(down.yoy * 100).toFixed(0)}% darker.`
+    : `Night lights, week ${wk}`;
+  $("dek").innerHTML = ranked.length
+    ? `Of the ${ranked.length} countries with enough clear nights to compare, <span class="up">${brighter} got brighter</span> and <span class="down">${ranked.length - brighter} got darker</span> than the same four weeks last year. Cloud and snow hid ${S.countries.length - usable} countries this week.`
+    : `The year-on-year comparison starts once a year of weekly data has built up.`;
 }
 
 /* ---------- map ---------- */
@@ -55,7 +53,7 @@ function drawMap() {
   path = d3.geoPath(proj);
   const feats = topojson.feature(world, Object.values(world.objects)[0]).features;
   gRoot = svg.append("g");
-  gRoot.append("rect").attr("x", -W).attr("y", -W).attr("width", 3 * W).attr("height", 3 * W).attr("fill", "#050811");
+  gRoot.append("rect").attr("x", -W).attr("y", -W).attr("width", 3 * W).attr("height", 3 * W).attr("fill", "#060607");
   mapSel = gRoot.append("g").selectAll("path").data(feats).join("path")
     .attr("class", "c").attr("d", path)
     .on("mousemove", (e, f) => tip(e, f))
@@ -80,22 +78,22 @@ function paint() {
   const img = d3.select("#lightsimg");
   mapSel.attr("fill", f => {
     const c = byCode[f.id];
-    if (mode === "lights") return "#111a2c";
-    if (!c) return "#0e1422";
-    if (mode === "yoy") return c.yoy == null ? "#151c2d" : yoyColor(c.yoy);
+    if (mode === "lights") return "#16161a";
+    if (!c) return "#101013";
+    if (mode === "yoy") return c.yoy == null ? "#101013" : yoyColor(c.yoy);
     return qColor[c.quality];
   });
   img.attr("opacity", mode === "lights" ? 1 : mode === "yoy" ? 0.55 : 0.25);
   const L = $("legend");
-  if (mode === "lights") L.innerHTML = `<span>Dark</span><span class="ramp" style="background:linear-gradient(90deg,#111a2c,#7a4a12,#ffb547,#fff3d6)"></span><span>Bright city core</span>`;
-  else if (mode === "yoy") L.innerHTML = `<span>−20%</span><span class="ramp" style="background:linear-gradient(90deg,#7c95ff,#1a2338,#ffb547)"></span><span>+20%</span>`;
-  else L.innerHTML = Object.entries(qColor).map(([k, v]) => `<span><span class="sw" style="background:${v}"></span> ${k[0].toUpperCase() + k.slice(1)}</span>`).join("");
+  if (mode === "lights") L.innerHTML = `<span>Dark</span><span class="ramp" style="background:linear-gradient(90deg,#16161a,#6e4512,#f0a13a,#fff1d2)"></span><span>Bright city core</span>`;
+  else if (mode === "yoy") L.innerHTML = `<span>−20%</span><span class="ramp" style="background:linear-gradient(90deg,#8ea7ff,#1b1b20,#f0a13a)"></span><span>+20%</span>`;
+  else L.innerHTML = Object.entries(qColor).map(([k, v]) => `<span><span class="sw" style="background:${v}"></span> ${qWord[k]}</span>`).join("");
 }
 
 function tip(e, f) {
   const c = byCode[f.id], t = $("tip"), box = $("worldmap").parentNode.getBoundingClientRect();
   t.innerHTML = c
-    ? `<b>${esc(c.name)}</b>Brightness ${num(c.trend)} · <span class="${sign(c.yoy)}">${pct(c.yoy)}</span> vs last year<br><span class="dim">Coverage ${c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"}, ${c.quality}</span>`
+    ? `<b>${esc(c.name)}</b>Brightness ${num(c.trend)} · <span class="${sign(c.yoy)}">${pct(c.yoy)}</span> vs last year<br><span class="dim">${c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"} of land seen this week</span>`
     : `<b>${esc(f.properties.name)}</b><span class="dim">No data</span>`;
   t.hidden = false;
   const x = e.clientX - box.left, y = e.clientY - box.top;
@@ -104,18 +102,26 @@ function tip(e, f) {
 }
 
 /* ---------- movers ---------- */
+function spark(code, col) {
+  const t = H.series[code].t.slice(-56), w = 90, h = 22;
+  const vals = t.filter(v => v != null);
+  if (vals.length < 2) return "";
+  const x = d3.scaleLinear([0, t.length - 1], [1, w - 1]), y = d3.scaleLinear(d3.extent(vals), [h - 2, 2]);
+  const d = d3.line().defined(v => v != null).x((v, i) => x(i)).y(v => y(v))(t);
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
 function movers() {
   if (!S.risers.length) {
-    $("risers").innerHTML = $("fallers").innerHTML = `<p class="note">Rankings start once a full year of weekly data exists to compare against.</p>`;
+    $("risers").innerHTML = $("fallers").innerHTML = `<li class="note">Rankings start once a year of weekly data exists to compare against.</li>`;
     return;
   }
-  const max = Math.max(...[...S.risers, ...S.fallers].map(k => Math.abs(byCode[k].yoy)));
   const row = (k, col) => {
     const c = byCode[k];
-    return `<a href="#c-${esc(k.toLowerCase())}"><span class="name">${esc(c.name)}</span><span class="track"><span class="fill" style="display:block;width:${(Math.abs(c.yoy) / max * 100).toFixed(1)}%;background:${col}"></span></span><span class="val ${sign(c.yoy)}">${pct(c.yoy)}</span></a>`;
+    return `<li><a href="#c-${esc(k.toLowerCase())}"><span class="name">${esc(c.name)}</span>${spark(k, col)}<span class="val ${sign(c.yoy)}">${pct(c.yoy)}</span></a></li>`;
   };
-  $("risers").innerHTML = S.risers.map(k => row(k, "var(--amber)")).join("");
-  $("fallers").innerHTML = S.fallers.map(k => row(k, "var(--cool)")).join("");
+  $("risers").innerHTML = S.risers.map(k => row(k, "#f0a13a")).join("");
+  $("fallers").innerHTML = S.fallers.map(k => row(k, "#8ea7ff")).join("");
 }
 
 /* ---------- table ---------- */
@@ -136,7 +142,7 @@ function table() {
     <td><a href="#c-${esc(c.code.toLowerCase())}">${esc(c.name)}</a></td>
     <td class="num">${num(c.trend)}</td>
     <td class="num ${sign(c.yoy)}">${pct(c.yoy)}</td>
-    <td class="num">${c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"}<span class="pill ${esc(c.quality)}">${esc(c.quality)}</span></td>
+    <td class="num">${c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"}<span class="qd" style="background:${qColor[c.quality] || qColor.none}" title="${esc(qWord[c.quality] || "")}"></span></td>
   </tr>`).join("");
 }
 $("search").addEventListener("input", table);
@@ -159,14 +165,14 @@ function country(code) {
   current = code;
   $("c-name").textContent = c.name;
   $("c-dek").textContent = c.yoy == null
-    ? `Not enough clear nights in the last four weeks, or in the same weeks last year, to compare. ${c.region || ""}`
-    : `${c.name} is ${pct(Math.abs(c.yoy)).replace("+", "")} ${c.yoy >= 0 ? "brighter" : "dimmer"} than the same four weeks last year. ${c.region || ""}`;
+    ? `Not enough clear nights in the last four weeks, or in the same weeks last year, to compare.`
+    : `${c.name} is ${pct(Math.abs(c.yoy)).replace("+", "")} ${c.yoy >= 0 ? "brighter" : "darker"} than the same four weeks last year.`;
   $("c-figs").innerHTML = [
-    [num(c.trend), "4-week brightness, nW/cm²/sr"],
-    [`<span class="${c.yoy >= 0 ? "up" : "down"}">${pct(c.yoy)}</span>`, "vs same weeks last year"],
-    [c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%", `land seen this week (${esc(c.quality)})`],
-    [Math.round(c.land_km2).toLocaleString(), "km² of land measured"],
-  ].map(([b, s]) => `<div class="fig"><b>${b}</b><span>${s}</span></div>`).join("");
+    ["Brightness, four-week average", num(c.trend) + ' <small class="dim" style="font-size:14px">nW/cm²/sr</small>'],
+    ["On the same weeks last year", `<span class="${c.yoy >= 0 ? "up" : "down"}">${pct(c.yoy)}</span>`],
+    ["Land seen this week", c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"],
+    ["Land area", Math.round(c.land_km2).toLocaleString() + ' <small class="dim" style="font-size:14px">km²</small>'],
+  ].map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("");
   $("qstrip").innerHTML = [...h.q].map((q, i) => `<i style="background:${qColor[{g: "good", f: "fair", l: "low", n: "none"}[q]]}" title="${esc(H.weeks[i])}"></i>`).join("");
   chart();
 }
@@ -183,14 +189,14 @@ function chart() {
   if (!vals.length) { svg.append("text").attr("x", m.l).attr("y", 40).attr("fill", "#9aa6bd").text("No clear nights recorded yet."); return; }
   const x = d3.scaleUtc(d3.extent(dates), [m.l, w - m.r]);
   const y = d3.scaleLinear([0, d3.max(vals) * 1.1], [ht - m.b, m.t]).nice();
-  const ax = svg.append("g").attr("color", "#5d6984").attr("font-size", 12);
+  const ax = svg.append("g").attr("color", "#7a756b").attr("font-size", 12).attr("font-family", "IBM Plex Sans, sans-serif");
   ax.append("g").attr("transform", `translate(0,${ht - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, w / 110)).tickSizeOuter(0));
-  ax.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r))).call(g => g.select(".domain").remove()).call(g => g.selectAll(".tick line").attr("stroke", "#1f2a40"));
+  ax.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r))).call(g => g.select(".domain").remove()).call(g => g.selectAll(".tick line").attr("stroke", "#2a2925"));
   svg.append("g").selectAll("circle").data(h.w.map((v, i) => [dates[i], v]).filter(d => d[1] != null)).join("circle")
-    .attr("cx", d => x(d[0])).attr("cy", d => y(d[1])).attr("r", 2.2).attr("fill", "#6a7693");
+    .attr("cx", d => x(d[0])).attr("cy", d => y(d[1])).attr("r", 2.2).attr("fill", "#77746c");
   const line = d3.line().defined(d => d[1] != null).x(d => x(d[0])).y(d => y(d[1]));
-  svg.append("path").attr("d", line(shifted.map((v, i) => [dates[i], v]))).attr("fill", "none").attr("stroke", "#7c95ff").attr("stroke-width", 1.6).attr("stroke-dasharray", "4 3");
-  svg.append("path").attr("d", line(h.t.map((v, i) => [dates[i], v]))).attr("fill", "none").attr("stroke", "#ffb547").attr("stroke-width", 2.4);
+  svg.append("path").attr("d", line(shifted.map((v, i) => [dates[i], v]))).attr("fill", "none").attr("stroke", "#8ea7ff").attr("stroke-width", 1.6).attr("stroke-dasharray", "4 3");
+  svg.append("path").attr("d", line(h.t.map((v, i) => [dates[i], v]))).attr("fill", "none").attr("stroke", "#f0a13a").attr("stroke-width", 2.4);
 }
 const chartObserver = new ResizeObserver(() => chart());
 chartObserver.observe($("chart"));
