@@ -2,36 +2,28 @@
 
   python pipeline/check_access.py
 """
-import datetime as dt
 import os
 
 import requests
 
 tok = (os.environ.get("EARTHDATA_TOKEN") or "").strip()
-H = {"Authorization": f"Bearer {tok}", "User-Agent": "nightlights-pipeline/1.0"}
-today = dt.date.today()
+AUTH = {"Authorization": f"Bearer {tok}"}
+UA = {"User-Agent": "nightlights-pipeline/1.0"}
+base = "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200/VNP46A2/2026/306"
 
+for label, h in [("listing, no token", UA), ("listing, token", {**UA, **AUTH})]:
+    r = requests.get(base + ".json", headers=h, timeout=60)
+    print(label, r.status_code, r.headers.get("content-type"), r.text[:160].replace("\n", " "))
 
-def probe(url, auth=True):
-    try:
-        r = requests.get(url, headers=H if auth else {}, timeout=60)
-        n = ""
-        if r.ok and "json" in r.headers.get("content-type", ""):
-            j = r.json(); items = j.get("content", j) if isinstance(j, dict) else j
-            n = f", {len(items)} entries, first: {str(items[0])[:120] if items else None}"
-        print(f"{r.status_code} {url}{n}")
-        return r
-    except Exception as e:
-        print(f"ERR {url}: {e}")
-
-
-print("== standard archive, latest days")
-for back in (40, 45, 50):
-    d = today - dt.timedelta(days=back)
-    probe(f"https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200/VNP46A2/{d.year}/{d.timetuple().tm_yday:03d}.json")
-print("== near-real-time archive")
-for base in ("https://nrt3.modaps.eosdis.nasa.gov/archive/allData/5200/VNP46A2_NRT",
-             "https://nrt4.modaps.eosdis.nasa.gov/archive/allData/5200/VNP46A2_NRT"):
-    for back in (2, 5, 8, 12, 20):
-        d = today - dt.timedelta(days=back)
-        probe(f"{base}/{d.year}/{d.timetuple().tm_yday:03d}.json")
+r = requests.get(base + ".json", headers=UA, timeout=60)
+if r.ok:
+    j = r.json(); items = j.get("content", j) if isinstance(j, dict) else j
+    name = next((i["name"] for i in items if isinstance(i, dict) and i.get("name", "").endswith(".h5")), None)
+    print("example file:", name, "| entries:", len(items))
+    if name:
+        for label, h in [("file, no token", UA), ("file, token", {**UA, **AUTH})]:
+            s = requests.Session()
+            f = s.get(f"{base}/{name}", headers=h, timeout=120, stream=True)
+            print(label, f.status_code, f.headers.get("content-type"), f.headers.get("content-length"),
+                  "redirects:", [(x.status_code, x.url.split('?')[0]) for x in f.history])
+            f.close()
