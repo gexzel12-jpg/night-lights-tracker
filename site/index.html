@@ -41,10 +41,15 @@
         </div>
         <div id="legend" class="legend"></div>
       </div>
+      <div class="wrap timebar" id="timebar">
+        <button id="play" type="button">Play</button>
+        <input type="range" id="week" aria-label="Week shown on the map" step="1">
+        <output id="weeklabel" for="week"></output>
+      </div>
       <div class="mapwrap"><svg id="worldmap" role="img" aria-label="World map of night lights"></svg>
         <div id="tip" class="tip" hidden></div>
       </div>
-      <figcaption class="wrap">Radiance averaged over the week's clear nights, about 9 km per pixel. Drag and scroll to zoom; click a country for its history.</figcaption>
+      <figcaption class="wrap">Radiance averaged over the week's clear nights, about 9 km per pixel. Drag the slider to go back through the past year. Drag and scroll the map to zoom; click a country for its history.</figcaption>
     </figure>
 
     <section class="wrap band" id="movers">

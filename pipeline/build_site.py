@@ -27,6 +27,7 @@ MIN_USABLE = 2
 MOVER_MIN_KM2 = 5_000      # skip micro-states for the movers list: a few pixels swing them
 MOVER_MIN_BRIGHTNESS = 0.3  # nW/cm^2/sr; very dark countries have noisy ratios
 HISTORY_WEEKS = 156
+LIGHTS_WEEKS = 52
 
 
 def quality(cov: float | None) -> str:
@@ -113,6 +114,14 @@ def build(sample_note: str | None = None) -> dict:
                 if c["yoy"] is not None and c["land_km2"] >= MOVER_MIN_KM2
                 and (c["trend"] or 0) >= MOVER_MIN_BRIGHTNESS and c["quality"] != "low"]
     eligible.sort(key=lambda c: c["yoy"])
+    # Weekly lights pictures for the map slider: keep the last year, drop older ones.
+    keep = set(ids[-LIGHTS_WEEKS:])
+    lights_weeks = []
+    for p in sorted((SITE_DATA / "lights").glob("*.png")):
+        if p.stem in keep:
+            lights_weeks.append(p.stem)
+        else:
+            p.unlink()
     latest = weeks[-1]
     summary = {
         "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
@@ -127,6 +136,7 @@ def build(sample_note: str | None = None) -> dict:
         "countries": out_countries,
         "site_kinds": json.loads(SITES.read_text()).get("kinds", {}) if SITES.exists() else {},
         "sites": out_sites,
+        "lights_weeks": lights_weeks,
     }
     write_json(SITE_DATA / "summary.json", summary)
     write_json(SITE_DATA / "history.json", {"weeks": ids, "series": history, "sites": site_history})

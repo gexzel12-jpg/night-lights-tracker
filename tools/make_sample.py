@@ -116,6 +116,13 @@ def main():
         yy, xx = np.mgrid[y0:y1, x0:x1]
         grid[y0:y1, x0:x1] += amp * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sig * sig))
     save_preview(grid, SITE_DATA / "lights.png")
+    # One picture per week for the slider, with random cloud gaps so weeks differ.
+    from PIL import Image as _I
+    for wk in weeks[-52:]:
+        noise = rng.random((18, 36)).astype(np.float32)
+        clouds = np.asarray(_I.fromarray((noise * 255).astype(np.uint8)).resize((W, H), _I.BICUBIC), np.float32) / 255
+        save_preview(np.where(clouds > 0.62, np.nan, grid * rng.uniform(0.93, 1.07)), SITE_DATA / "lights" / f"{wk}.png", factor=2)
+    build_site.build(sample_note=NOTE)  # again, now that the weekly pictures exist
     print(f"sample site data written to {SITE_DATA}")
 
 

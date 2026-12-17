@@ -62,14 +62,19 @@ def merge(week: str, partial: Path) -> dict:
         "sites": site_rows,
     }
     write_json(DATA / "weeks" / f"{week}.json", out)
-    save_preview(preview, SITE_DATA / "lights.png")
+    if week >= max([p.stem for p in (DATA / "weeks").glob("*.json")], default=week):
+        save_preview(preview, SITE_DATA / "lights.png")           # newest week, full detail
+    save_preview(preview, SITE_DATA / "lights" / f"{week}.png", factor=2)  # for the map's week slider
     print(f"{week}: {len(rows)} countries, {tiles_done}/{tiles_total} tiles, {days_available}/7 days")
     return out
 
 
-def save_preview(grid: np.ndarray, path: Path) -> None:
+def save_preview(grid: np.ndarray, path: Path, factor: int = 1) -> None:
     """Log-scaled radiance as a warm sodium-light ramp, transparent where dark or unobserved."""
     g = np.nan_to_num(grid, nan=0.0)
+    if factor > 1:
+        h, w = g.shape
+        g = g[: h // factor * factor, : w // factor * factor].reshape(h // factor, factor, w // factor, factor).mean(axis=(1, 3))
     t = np.clip(np.log10(1 + g) / np.log10(1 + 60.0), 0, 1)  # 60 nW/cm^2/sr ~ bright city core
     rgba = np.zeros(g.shape + (4,), np.uint8)
     rgba[..., 0] = (255 * np.clip(t * 1.6, 0, 1)).astype(np.uint8)

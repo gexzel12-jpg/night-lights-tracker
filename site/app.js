@@ -22,6 +22,7 @@ async function load() {
   if (S.sample) { $("sample").textContent = S.sample; $("sample").hidden = false; }
   $("stamp").textContent = `Week ${S.week.split("-W")[1]} of ${S.week.slice(0, 4)} (${weekLabel(S)}). ${S.days_available} of 7 nights and ${S.tiles[0]} of ${S.tiles[1]} tiles processed. Updated ${S.generated.replace("T", " ")} UTC.`;
   hero();
+  setupSlider();
   drawMap();
   movers();
   table();
@@ -69,18 +70,56 @@ function drawMap() {
   const zoom = d3.zoom().scaleExtent([1, 12]).translateExtent([[0, 0], [W, Hh]])
     .on("zoom", e => gRoot.attr("transform", e.transform));
   svg.call(zoom);
-  document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
     mode = b.dataset.mode;
-    document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
     paint();
   }));
   paint();
 }
 
+/* week slider: wi indexes H.weeks */
+let wi = null, playing = null;
+const QN = {g: "good", f: "fair", l: "low", n: "none"};
+const isoMonday = k => { const [y, n] = k.split("-W").map(Number); const d = new Date(Date.UTC(y, 0, 4)); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + (n - 1) * 7); return d; };
+function at(code, i) {
+  const h = H.series[code];
+  if (!h) return null;
+  const t = h.t[i], p = i >= 52 ? h.t[i - 52] : null;
+  return {trend: t, yoy: t && p ? t / p - 1 : null, quality: QN[h.q[i]] || "none"};
+}
+function weekText(i) {
+  const a = isoMonday(H.weeks[i]), b = new Date(a); b.setUTCDate(a.getUTCDate() + 6);
+  const f = d => d.toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: "UTC"});
+  return `Week ${+H.weeks[i].split("-W")[1]}: ${f(a)} to ${f(b)}, ${b.getUTCFullYear()}`;
+}
+function setupSlider() {
+  const r = $("week"), last = H.weeks.length - 1, lw = new Set(S.lights_weeks || []);
+  const first = Math.max(0, H.weeks.findIndex(w => lw.has(w)) >= 0 ? H.weeks.findIndex(w => lw.has(w)) : last);
+  r.min = first; r.max = last; r.value = last; wi = last;
+  $("timebar").hidden = first === last;
+  const go = () => { wi = +r.value; $("weeklabel").textContent = weekText(wi); paint(); };
+  r.addEventListener("input", go);
+  $("play").addEventListener("click", () => {
+    if (playing) { clearInterval(playing); playing = null; $("play").textContent = "Play"; return; }
+    if (+r.value >= last) r.value = first;
+    $("play").textContent = "Pause";
+    playing = setInterval(() => {
+      r.value = +r.value + 1; go();
+      if (+r.value >= last) { clearInterval(playing); playing = null; $("play").textContent = "Play"; }
+    }, 650);
+    go();
+  });
+  for (const w of lw) { const im = new Image(); im.src = `data/lights/${w}.png`; }  // preload for smooth playback
+  $("weeklabel").textContent = weekText(last);
+}
+
 function paint() {
   const img = d3.select("#lightsimg");
+  const last = H.weeks.length - 1, i = wi ?? last, wk = H.weeks[i];
+  img.attr("href", i === last || !(S.lights_weeks || []).includes(wk) ? "data/lights.png" : `data/lights/${wk}.png`);
   mapSel.attr("fill", f => {
-    const c = byCode[f.id];
+    const c = byCode[f.id] && at(f.id, i);
     if (mode === "lights") return "#16161a";
     if (!c) return "#101013";
     if (mode === "yoy") return c.yoy == null ? "#101013" : yoyColor(c.yoy);
@@ -94,9 +133,9 @@ function paint() {
 }
 
 function tip(e, f) {
-  const c = byCode[f.id], t = $("tip"), box = $("worldmap").parentNode.getBoundingClientRect();
+  const c0 = byCode[f.id], c = c0 && at(f.id, wi ?? H.weeks.length - 1), t = $("tip"), box = $("worldmap").parentNode.getBoundingClientRect();
   t.innerHTML = c
-    ? `<b>${esc(c.name)}</b>Brightness ${num(c.trend)} · <span class="${sign(c.yoy)}">${pct(c.yoy)}</span> vs last year<br><span class="dim">${c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"} of land seen this week</span>`
+    ? `<b>${esc(c0.name)}</b>Brightness ${num(c.trend)} · <span class="${sign(c.yoy)}">${pct(c.yoy)}</span> vs last year<br><span class="dim">${qWord[c.quality]} of the land seen that week</span>`
     : `<b>${esc(f.properties.name)}</b><span class="dim">No data</span>`;
   t.hidden = false;
   const x = e.clientX - box.left, y = e.clientY - box.top;
@@ -189,7 +228,7 @@ function chart() {
   const w = $("chart").clientWidth, ht = $("chart").clientHeight, m = {t: 12, r: 12, b: 26, l: 44};
   svg.selectAll("*").remove();
   svg.attr("viewBox", `0 0 ${w} ${ht}`);
-  const dates = H.weeks.map(k => { const [y, n] = k.split("-W").map(Number); const d = new Date(Date.UTC(y, 0, 4)); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + (n - 1) * 7); return d; });
+  const dates = H.weeks.map(isoMonday);
   const shifted = h.t.map((_, i) => i >= 52 ? h.t[i - 52] : null);
   const vals = [...h.w, ...h.t].filter(v => v != null);
   if (!vals.length) { svg.append("text").attr("x", m.l).attr("y", 40).attr("fill", "#9aa6bd").text("No clear nights recorded yet."); return; }
