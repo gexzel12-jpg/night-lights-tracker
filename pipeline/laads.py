@@ -18,11 +18,25 @@ from common import CACHE, LAADS_BASE, PRODUCT
 TILE_RE = re.compile(r"\.h(\d{2})v(\d{2})\.")
 
 
+class _NasaSession(requests.Session):
+    """Keep the token when LAADS redirects between NASA hosts (requests drops it by default)."""
+
+    def rebuild_auth(self, prepared_request, response):
+        host = requests.utils.urlparse(prepared_request.url).hostname or ""
+        if not (host.endswith(".nasa.gov") or host.endswith(".earthdata.nasa.gov")):
+            super().rebuild_auth(prepared_request, response)
+
+
 def _session() -> requests.Session:
-    s = requests.Session()
-    token = os.environ.get("EARTHDATA_TOKEN")
+    s = _NasaSession()
+    token = (os.environ.get("EARTHDATA_TOKEN") or "").strip().strip('"').strip("'")
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
     if not token:
         raise SystemExit("EARTHDATA_TOKEN is not set. Add it as a GitHub Actions secret.")
+    if token.count(".") != 2:
+        print("Warning: EARTHDATA_TOKEN does not look like an Earthdata token (expected three parts "
+              "separated by dots). It may have been copied incompletely.", flush=True)
     s.headers["Authorization"] = f"Bearer {token}"
     s.headers["User-Agent"] = "nightlights-pipeline/1.0"
     return s
@@ -85,7 +99,11 @@ def _get(url: str, stream: bool = False, tries: int = 5):
             if resp.status_code == 404:
                 return None
             if resp.status_code in (401, 403):
-                raise SystemExit(f"LAADS refused the token ({resp.status_code}). Check EARTHDATA_TOKEN.")
+                hops = " -> ".join(r.url.split("?")[0] for r in resp.history) or "no redirects"
+                raise SystemExit(
+                    f"LAADS refused the token ({resp.status_code}) for {url.split('?')[0]} ({hops}). "
+                    "Check that EARTHDATA_TOKEN was copied in full and has not expired, and sign in once "
+                    "at https://ladsweb.modaps.eosdis.nasa.gov/ with the same Earthdata account.")
             resp.raise_for_status()
             # LAADS sends an HTML login page instead of a 401 when the token is wrong.
             if not stream and "text/html" in resp.headers.get("content-type", ""):
