@@ -37,7 +37,7 @@ def write_tile(folder: Path, day: dt.date, h: int, v: int, base: np.ndarray, rng
     return path
 
 
-def main(folder: Path, week: str, tiles=((18, 4), (17, 4))):
+def main(folder: Path, week: str, tiles=((18, 4), (17, 4), (18, 3))):
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(1)
     for h, v in tiles:

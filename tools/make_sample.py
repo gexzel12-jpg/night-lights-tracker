@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TMP = Path(tempfile.mkdtemp(prefix="nl-sample-"))
 os.environ["NL_DATA"] = str(TMP)
 sys.path.insert(0, str(ROOT / "pipeline"))
-from common import DATA, SITE_DATA, iso_week_days, latest_complete_week, weeks_between, write_json  # noqa: E402
+from common import DATA, SITE_DATA, iso_week_days, latest_complete_week, load_sites, weeks_between, write_json  # noqa: E402
 from merge_week import save_preview  # noqa: E402
 from zones import countries  # noqa: E402
 import build_site  # noqa: E402
@@ -70,11 +70,18 @@ def main():
         cloudiness = 0.35 + 0.3 * math.exp(-(lat / 15) ** 2) + rng.uniform(-0.1, 0.1)
         profile[c["code"]] = (land, lat, base, growth, cloudiness)
 
+    sprof = {}
+    for st in load_sites():
+        land = math.pi * st["radius_km"] ** 2 * (0.55 if st["kind"] == "port" else 0.95)
+        base = {"port": rng.uniform(25, 45), "factory": rng.uniform(18, 40), "energy": rng.uniform(3, 15)}[st["kind"]]
+        cloud = profile.get(st["country"], (0, 0, 0, 0, 0.5))[4]
+        sprof[st["id"]] = (land, st["lat"], base, rng.normal(0.02, 0.08), cloud)
+
     for k, wk in enumerate(weeks):
         monday = iso_week_days(wk)[0]
         season = math.sin(2 * math.pi * (monday.timetuple().tm_yday - 80) / 365)  # +1 mid-June
-        rows = {}
-        for code, (land, lat, base, growth, cloudiness) in profile.items():
+        rows, srows = {}, {}
+        for code, (land, lat, base, growth, cloudiness) in list(profile.items()) + [(("@" + i), p) for i, p in sprof.items()]:
             dark_hours = 1.0 - max(0.0, season * np.sign(lat)) * max(0.0, (abs(lat) - 50) / 15)  # white nights
             cov = float(np.clip((1 - cloudiness + rng.normal(0, 0.15)) * np.clip(dark_hours, 0, 1), 0, 1))
             if land < 2000:
@@ -83,12 +90,13 @@ def main():
             b *= 1 + rng.normal(0, 0.03 + 0.05 * (1 - cov))
             obs = land * cov
             possible = land * 7
-            rows[code] = [round(land, 1), round(obs, 1), round(b * obs, 1), round(possible * cov * 0.45, 1), possible]
+            (srows if code.startswith("@") else rows)[code.lstrip("@")] = [round(land, 1), round(obs, 1), round(b * obs, 1), round(possible * cov * 0.45, 1), possible]
         write_json(DATA / "weeks" / f"{wk}.json", {
             "week": wk, "start": iso_week_days(wk)[0].isoformat(), "end": iso_week_days(wk)[-1].isoformat(),
             "days_available": 7, "tiles_total": 318, "tiles_done": 318,
             "fields": ["land_km2", "obs_km2", "light", "clear_km2_nights", "possible_km2_nights"],
             "countries": rows,
+            "sites": srows,
         })
 
     build_site.build(sample_note=NOTE)

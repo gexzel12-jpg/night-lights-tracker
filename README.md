@@ -34,6 +34,15 @@ GitHub Pages serves site/   (static: HTML + JSON, no server)
 Movers only rank countries over 5,000 km² with usable coverage and trend brightness ≥ 0.3,
 so tiny or very dark places don't dominate the list with noise.
 
+### Industry sites
+
+`config/sites.json` lists ports, manufacturing hubs and oil, gas and mining sites. Each is a circle
+(centre point plus `radius_km`). Every week the pipeline measures the same brightness, coverage and
+year-on-year figures for the land inside each circle (sea pixels are skipped, which matters for ports).
+Add, remove or move sites by editing that file; the next run picks them up. The centre points were
+set by hand and are approximate, so check each one on a map before quoting a figure. A site that is
+added later has no history until the backfill job is run again for past weeks.
+
 ### Known limits
 
 * Cloudy seasons leave some tropical countries with thin coverage for weeks.

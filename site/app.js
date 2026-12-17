@@ -7,7 +7,7 @@ const sign = x => x == null ? "dim" : x > 0 ? "pos" : x < 0 ? "neg" : "";
 const fmtDate = s => new Date(s + "T12:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
 const weekLabel = (s) => `${fmtDate(s.start)} to ${fmtDate(s.end)}, ${s.end.slice(0, 4)}`;
 
-let S, H, world, byCode = {}, mode = "lights", sortK = "trend", sortAsc = false;
+let S, H, world, byCode = {}, bySite = {}, currentH = null, mode = "lights", sortK = "trend", sortAsc = false;
 
 const yoyColor = d3.scaleDiverging([-0.2, 0, 0.2], t => d3.interpolateRgbBasis(["#f0524a", "#1b1b20", "#26c06a"])(t)).clamp(true);
 const qColor = {good: "#d8d1c2", fair: "#8a857a", low: "#4a4740", none: "#1d1d22"};
@@ -17,12 +17,14 @@ async function load() {
   const get = p => fetch(p).then(r => { if (!r.ok) throw new Error(p + " " + r.status); return r.json(); });
   [S, H, world] = await Promise.all([get("data/summary.json"), get("data/history.json"), get("data/world.json")]);
   S.countries.forEach(c => byCode[c.code] = c);
+  (S.sites || []).forEach(c => bySite[c.code] = c);
   if (S.sample) { $("sample").textContent = S.sample; $("sample").hidden = false; }
   $("stamp").textContent = `Week ${S.week.split("-W")[1]} of ${S.week.slice(0, 4)} (${weekLabel(S)}). ${S.days_available} of 7 nights and ${S.tiles[0]} of ${S.tiles[1]} tiles processed. Updated ${S.generated.replace("T", " ")} UTC.`;
   hero();
   drawMap();
   movers();
   table();
+  industry();
   route();
 }
 
@@ -102,8 +104,8 @@ function tip(e, f) {
 }
 
 /* ---------- movers ---------- */
-function spark(code, col) {
-  const t = H.series[code].t.slice(-56), w = 90, h = 22;
+function spark(code, col, series = H.series) {
+  const t = series[code].t.slice(-56), w = 90, h = 22;
   const vals = t.filter(v => v != null);
   if (vals.length < 2) return "";
   const x = d3.scaleLinear([0, t.length - 1], [1, w - 1]), y = d3.scaleLinear(d3.extent(vals), [h - 2, 2]);
@@ -159,19 +161,22 @@ addEventListener("claude:export", e => e.detail.setRows("#table", S.countries.ma
 
 /* ---------- country view ---------- */
 let current = null;
-function country(code) {
-  const c = byCode[code], h = H.series[code];
-  if (!c || !h) { location.hash = "map"; return; }
-  current = code;
+function country(code, isSite = false) {
+  const c = isSite ? bySite[code] : byCode[code], h = isSite ? H.sites?.[code] : H.series[code];
+  if (!c || !h) { location.hash = isSite ? "industry" : "map"; return; }
+  current = code; currentH = h;
+  $("back").textContent = isSite ? "← Industry" : "← World map";
+  $("back").href = isSite ? "#industry" : "#map";
   $("c-name").textContent = c.name;
-  $("c-dek").textContent = c.yoy == null
+  const where = isSite ? `${S.site_kinds?.[c.kind] || c.kind}, ${byCode[c.country]?.name || c.country}. Measured over land within ${c.radius_km} km of ${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}. ` : "";
+  $("c-dek").textContent = where + (c.yoy == null
     ? `Not enough clear nights in the last four weeks, or in the same weeks last year, to compare.`
-    : `${c.name} is ${pct(Math.abs(c.yoy)).replace("+", "")} ${c.yoy >= 0 ? "brighter" : "darker"} than the same four weeks last year.`;
+    : `It is ${pct(Math.abs(c.yoy)).replace("+", "")} ${c.yoy >= 0 ? "brighter" : "darker"} than in the same four weeks last year.`);
   $("c-figs").innerHTML = [
     ["Brightness, four-week average", num(c.trend) + ' <small class="dim" style="font-size:14px">nW/cm²/sr</small>'],
     ["On the same weeks last year", `<span class="${c.yoy >= 0 ? "up" : "down"}">${pct(c.yoy)}</span>`],
     ["Land seen this week", c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"],
-    ["Land area", Math.round(c.land_km2).toLocaleString() + ' <small class="dim" style="font-size:14px">km²</small>'],
+    [isSite ? "Land inside the circle" : "Land area", Math.round(c.land_km2).toLocaleString() + ' <small class="dim" style="font-size:14px">km²</small>'],
   ].map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("");
   $("qstrip").innerHTML = [...h.q].map((q, i) => `<i style="background:${qColor[{g: "good", f: "fair", l: "low", n: "none"}[q]]}" title="${esc(H.weeks[i])}"></i>`).join("");
   chart();
@@ -179,7 +184,7 @@ function country(code) {
 
 function chart() {
   if (!current) return;
-  const h = H.series[current], svg = d3.select("#chart");
+  const h = currentH, svg = d3.select("#chart");
   const w = $("chart").clientWidth, ht = $("chart").clientHeight, m = {t: 12, r: 12, b: 26, l: 44};
   svg.selectAll("*").remove();
   svg.attr("viewBox", `0 0 ${w} ${ht}`);
@@ -201,13 +206,56 @@ function chart() {
 const chartObserver = new ResizeObserver(() => chart());
 chartObserver.observe($("chart"));
 
+/* ---------- industry ---------- */
+function industry() {
+  const sites = S.sites || [];
+  const ranked = sites.filter(c => c.yoy != null);
+  const up = ranked.filter(c => c.yoy > 0).length;
+  $("i-dek").innerHTML = ranked.length
+    ? `We draw a circle around ${sites.length} ports, factory districts and oil, gas and mining sites and measure the light inside it each week. <span class="up">${up} are brighter</span> and <span class="down">${ranked.length - up} are darker</span> than in the same four weeks last year.`
+    : `We draw a circle around ${sites.length} ports, factory districts and oil, gas and mining sites and measure the light inside it each week.`;
+  const kinds = S.site_kinds || {};
+  $("i-groups").innerHTML = Object.keys(kinds).map(k => {
+    const rows = sites.filter(c => c.kind === k).sort((a, b) => (b.yoy ?? -9) - (a.yoy ?? -9));
+    if (!rows.length) return "";
+    return `<section class="group"><h2>${esc(kinds[k])}</h2><ol class="rank sites">${rows.map(c => `<li><a href="#s-${esc(c.code)}"><span class="name">${esc(c.name)}<small>${esc(byCode[c.country]?.name || c.country)}</small></span>${spark(c.code, c.yoy >= 0 ? "#26c06a" : "#f0524a", H.sites)}<span class="val dim">${num(c.trend, 1)}</span><span class="val ${sign(c.yoy)}">${pct(c.yoy)}</span></a></li>`).join("")}</ol></section>`;
+  }).join("");
+}
+
+let siteMapDrawn = false;
+function siteMap() {
+  if (siteMapDrawn || !world) return;
+  siteMapDrawn = true;
+  const svg = d3.select("#sitemap"), W = 1000, Hh = 395;
+  svg.attr("viewBox", `0 0 ${W} ${Hh}`);
+  const pr = d3.geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, 0]);
+  pr.translate([W / 2, -pr([0, 84])[1]]);
+  const g = svg.append("g");
+  g.append("rect").attr("x", -W).attr("y", -W).attr("width", 3 * W).attr("height", 3 * W).attr("fill", "#060607");
+  g.append("g").selectAll("path").data(topojson.feature(world, Object.values(world.objects)[0]).features).join("path")
+    .attr("class", "c").attr("d", d3.geoPath(pr)).attr("fill", "#16161a");
+  const [x0, y0] = pr([-180, 90]), [x1, y1] = pr([180, -90]);
+  g.append("image").attr("href", "data/lights.png").attr("x", x0).attr("y", y0).attr("width", x1 - x0).attr("height", y1 - y0)
+    .attr("preserveAspectRatio", "none").attr("opacity", .45).style("pointer-events", "none");
+  const dots = g.append("g").selectAll("a").data(S.sites || []).join("a").attr("href", d => "#s-" + d.code);
+  dots.append("circle").attr("cx", d => pr([d.lon, d.lat])[0]).attr("cy", d => pr([d.lon, d.lat])[1]).attr("r", 4.5)
+    .attr("fill", d => d.yoy == null ? "#8a857a" : d.yoy >= 0 ? "#26c06a" : "#f0524a").attr("stroke", "#060607").attr("stroke-width", 1)
+    .attr("vector-effect", "non-scaling-stroke");
+  dots.append("title").text(d => `${d.name}: ${pct(d.yoy)} on a year ago`);
+  svg.call(d3.zoom().scaleExtent([1, 12]).translateExtent([[0, 0], [W, Hh]]).on("zoom", e => {
+    g.attr("transform", e.transform);
+    dots.selectAll("circle").attr("r", 4.5 / Math.sqrt(e.transform.k));
+  }));
+}
+
 /* ---------- routing ---------- */
 function route() {
   const hsh = location.hash.slice(1);
-  const isCountry = hsh.startsWith("c-");
-  $("home").hidden = isCountry;
-  $("country").hidden = !isCountry;
-  if (isCountry) { country(hsh.slice(2).toUpperCase()); scrollTo(0, 0); }
+  const view = hsh.startsWith("c-") || hsh.startsWith("s-") ? "country" : hsh === "industry" ? "industry" : "home";
+  for (const v of ["home", "industry", "country"]) $(v).hidden = v !== view;
+  document.querySelectorAll(".top nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#industry" ? view === "industry" : false));
+  if (view === "country") { country(hsh.startsWith("s-") ? hsh.slice(2) : hsh.slice(2).toUpperCase(), hsh.startsWith("s-")); scrollTo(0, 0); }
+  else if (view === "industry") { current = null; scrollTo(0, 0); siteMap(); }
   else { current = null; if (hsh) document.getElementById(hsh)?.scrollIntoView(); }
 }
 addEventListener("hashchange", route);

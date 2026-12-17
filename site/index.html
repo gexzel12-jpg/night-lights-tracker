@@ -14,6 +14,8 @@
 <header class="top wrap">
   <a class="brand" href="#map">Night Lights <em>Weekly</em></a>
   <nav>
+    <a href="#map">World</a>
+    <a href="#industry">Industry</a>
     <a href="#movers">Movers</a>
     <a href="#countries">All countries</a>
     <a href="#method">Method</a>
@@ -94,9 +96,29 @@
     </section>
   </section>
 
+  <section id="industry" class="view" hidden>
+    <div class="hero wrap">
+      <p class="dateline">Industry</p>
+      <h1>Ports, factories and oil fields after dark</h1>
+      <p id="i-dek" class="dek"></p>
+    </div>
+    <figure class="mapband">
+      <svg id="sitemap" role="img" aria-label="Map of tracked industrial sites"></svg>
+      <figcaption class="wrap"><span class="sw" style="background:#26c06a"></span> brighter than a year ago &nbsp; <span class="sw" style="background:#f0524a"></span> darker &nbsp; <span class="sw" style="background:#8a857a"></span> not enough clear nights. Click a dot for its history.</figcaption>
+    </figure>
+    <div class="wrap">
+      <div id="i-groups" class="groups"></div>
+      <h2 class="band">How to read these</h2>
+      <div class="method">
+        <p>Each site is a circle around a fixed point, so the number moves with everything lit inside it: cranes and terminals, night shifts, gas flares, new estates being built next door. Changes in light are a hint about activity, not a measure of output.</p>
+        <p>Ports sit half in the sea, so only land inside the circle is counted. Oil and gas basins use wide circles because the wells and flares are spread out. A sudden drop can be a shutdown, but it can also be a switch to LED lighting, which the sensor sees less of.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="country" class="view" hidden>
     <div class="wrap band">
-      <a href="#map" class="back">← World map</a>
+      <a href="#map" class="back" id="back">← World map</a>
       <h1 id="c-name"></h1>
       <p id="c-dek" class="dek"></p>
       <dl id="c-figs" class="facts"></dl>

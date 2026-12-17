@@ -1,0 +1,49 @@
+{
+  "_note": "Centre points are approximate; check each on a map before relying on it. radius_km sets the circle measured. Only land pixels inside the circle count.",
+  "kinds": {
+    "port": "Container and bulk ports",
+    "factory": "Manufacturing hubs",
+    "energy": "Oil, gas and mining"
+  },
+  "sites": [
+    {"id": "shanghai-yangshan", "name": "Shanghai, Yangshan port", "kind": "port", "country": "CHN", "lat": 30.62, "lon": 122.06, "radius_km": 20},
+    {"id": "ningbo-beilun", "name": "Ningbo-Zhoushan, Beilun", "kind": "port", "country": "CHN", "lat": 29.93, "lon": 121.85, "radius_km": 15},
+    {"id": "shenzhen-yantian", "name": "Shenzhen, Yantian", "kind": "port", "country": "CHN", "lat": 22.57, "lon": 114.27, "radius_km": 12},
+    {"id": "singapore", "name": "Singapore, Tuas and Pasir Panjang", "kind": "port", "country": "SGP", "lat": 1.28, "lon": 103.72, "radius_km": 15},
+    {"id": "busan-newport", "name": "Busan New Port", "kind": "port", "country": "KOR", "lat": 35.08, "lon": 128.83, "radius_km": 12},
+    {"id": "port-klang", "name": "Port Klang", "kind": "port", "country": "MYS", "lat": 2.99, "lon": 101.39, "radius_km": 12},
+    {"id": "jebel-ali", "name": "Jebel Ali", "kind": "port", "country": "ARE", "lat": 25.01, "lon": 55.06, "radius_km": 12},
+    {"id": "mundra", "name": "Mundra", "kind": "port", "country": "IND", "lat": 22.74, "lon": 69.70, "radius_km": 15},
+    {"id": "rotterdam", "name": "Rotterdam, Maasvlakte", "kind": "port", "country": "NLD", "lat": 51.95, "lon": 4.10, "radius_km": 15},
+    {"id": "antwerp", "name": "Antwerp-Bruges, Antwerp", "kind": "port", "country": "BEL", "lat": 51.28, "lon": 4.30, "radius_km": 12},
+    {"id": "hamburg", "name": "Hamburg", "kind": "port", "country": "DEU", "lat": 53.53, "lon": 9.93, "radius_km": 12},
+    {"id": "piraeus", "name": "Piraeus", "kind": "port", "country": "GRC", "lat": 37.94, "lon": 23.62, "radius_km": 10},
+    {"id": "tanger-med", "name": "Tanger Med", "kind": "port", "country": "MAR", "lat": 35.89, "lon": -5.50, "radius_km": 10},
+    {"id": "port-said", "name": "Port Said, Suez Canal", "kind": "port", "country": "EGY", "lat": 31.26, "lon": 32.30, "radius_km": 15},
+    {"id": "colon", "name": "Colón, Panama Canal", "kind": "port", "country": "PAN", "lat": 9.35, "lon": -79.90, "radius_km": 12},
+    {"id": "la-long-beach", "name": "Los Angeles and Long Beach", "kind": "port", "country": "USA", "lat": 33.75, "lon": -118.23, "radius_km": 12},
+    {"id": "houston", "name": "Houston Ship Channel", "kind": "port", "country": "USA", "lat": 29.73, "lon": -95.10, "radius_km": 15},
+    {"id": "savannah", "name": "Savannah", "kind": "port", "country": "USA", "lat": 32.13, "lon": -81.14, "radius_km": 12},
+    {"id": "santos", "name": "Santos", "kind": "port", "country": "BRA", "lat": -23.98, "lon": -46.30, "radius_km": 12},
+
+    {"id": "dongguan", "name": "Dongguan, Pearl River Delta", "kind": "factory", "country": "CHN", "lat": 23.02, "lon": 113.75, "radius_km": 25},
+    {"id": "suzhou", "name": "Suzhou Industrial Park", "kind": "factory", "country": "CHN", "lat": 31.32, "lon": 120.72, "radius_km": 15},
+    {"id": "hsinchu", "name": "Hsinchu Science Park", "kind": "factory", "country": "TWN", "lat": 24.78, "lon": 121.00, "radius_km": 10},
+    {"id": "ulsan", "name": "Ulsan industrial complex", "kind": "factory", "country": "KOR", "lat": 35.54, "lon": 129.31, "radius_km": 15},
+    {"id": "toyota-city", "name": "Toyota City", "kind": "factory", "country": "JPN", "lat": 35.08, "lon": 137.16, "radius_km": 12},
+    {"id": "binh-duong", "name": "Binh Duong industrial zones", "kind": "factory", "country": "VNM", "lat": 11.00, "lon": 106.65, "radius_km": 20},
+    {"id": "sriperumbudur", "name": "Chennai, Sriperumbudur corridor", "kind": "factory", "country": "IND", "lat": 12.97, "lon": 79.95, "radius_km": 15},
+    {"id": "ruhr-duisburg", "name": "Ruhr, Duisburg", "kind": "factory", "country": "DEU", "lat": 51.43, "lon": 6.76, "radius_km": 15},
+    {"id": "wolfsburg", "name": "Wolfsburg", "kind": "factory", "country": "DEU", "lat": 52.42, "lon": 10.79, "radius_km": 8},
+    {"id": "monterrey", "name": "Monterrey", "kind": "factory", "country": "MEX", "lat": 25.69, "lon": -100.32, "radius_km": 25},
+    {"id": "ciudad-juarez", "name": "Ciudad Juárez maquiladoras", "kind": "factory", "country": "MEX", "lat": 31.69, "lon": -106.42, "radius_km": 15},
+
+    {"id": "permian-midland", "name": "Permian Basin, Midland", "kind": "energy", "country": "USA", "lat": 31.95, "lon": -102.10, "radius_km": 60},
+    {"id": "bakken-williston", "name": "Bakken, Williston", "kind": "energy", "country": "USA", "lat": 48.00, "lon": -103.40, "radius_km": 60},
+    {"id": "ras-tanura", "name": "Ras Tanura", "kind": "energy", "country": "SAU", "lat": 26.64, "lon": 50.16, "radius_km": 15},
+    {"id": "ras-laffan", "name": "Ras Laffan LNG", "kind": "energy", "country": "QAT", "lat": 25.91, "lon": 51.55, "radius_km": 12},
+    {"id": "port-hedland", "name": "Pilbara, Port Hedland", "kind": "energy", "country": "AUS", "lat": -20.31, "lon": 118.58, "radius_km": 15},
+    {"id": "escondida", "name": "Escondida copper mine", "kind": "energy", "country": "CHL", "lat": -24.27, "lon": -69.07, "radius_km": 12},
+    {"id": "port-harcourt", "name": "Niger Delta, Port Harcourt", "kind": "energy", "country": "NGA", "lat": 4.82, "lon": 7.03, "radius_km": 30}
+  ]
+}

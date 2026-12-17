@@ -24,7 +24,7 @@ def test_end_to_end(tmp_path):
     run(["pipeline/build_site.py"], env)
 
     wk = json.loads((tmp_path / "data/weeks/2026-W49.json").read_text())
-    assert wk["days_available"] == 7 and wk["tiles_done"] == 2
+    assert wk["days_available"] == 7 and wk["tiles_done"] == 3
     fra = dict(zip(wk["fields"], wk["countries"]["FRA"]))
     assert 0 < fra["obs_km2"] <= fra["land_km2"]
     assert fra["clear_km2_nights"] <= fra["possible_km2_nights"]
@@ -37,6 +37,15 @@ def test_end_to_end(tmp_path):
     assert c["FRA"]["trend"] is not None               # 2 usable weeks -> rolling value
     assert c["FRA"]["yoy"] is None                     # no year-ago data yet
     assert (tmp_path / "site/lights.png").stat().st_size > 0
+
+    # Industrial sites: circles inside the fixture tiles are measured, land only.
+    rot = dict(zip(wk["fields"], wk["sites"]["rotterdam"]))
+    import math
+    assert 0 < rot["land_km2"] < math.pi * 15 ** 2       # part of the circle is sea
+    assert 0 < rot["obs_km2"] <= rot["land_km2"]
+    assert "shanghai-yangshan" not in wk["sites"]        # tile not in the fixture
+    sites = {x["code"]: x for x in s["sites"]}
+    assert sites["rotterdam"]["kind"] == "port" and sites["rotterdam"]["brightness"] > 0
 
 
 def test_week_helpers():

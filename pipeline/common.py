@@ -31,6 +31,14 @@ BOUNDARIES_URL = (
 )
 BOUNDARIES = ROOT / "boundaries" / "ne_10m_admin_0_countries.geojson"
 
+# Industrial sites (ports, factory hubs, energy) measured as circles around a centre point.
+SITES = ROOT / "config" / "sites.json"
+
+
+def load_sites() -> list[dict]:
+    return json.loads(SITES.read_text())["sites"] if SITES.exists() else []
+
+
 # Quality thresholds for a country-week.
 GOOD_COVERAGE = 0.70   # share of land area with at least one clear, high-quality night
 FAIR_COVERAGE = 0.40

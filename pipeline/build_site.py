@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA, FAIR_COVERAGE, GOOD_COVERAGE, SITE_DATA, r, same_week_last_year, write_json  # noqa: E402
+from common import (DATA, FAIR_COVERAGE, GOOD_COVERAGE, SITE_DATA, SITES, load_sites, r,  # noqa: E402
+                    same_week_last_year, write_json)
 from zones import countries  # noqa: E402
 
 ROLL = 4
@@ -46,10 +47,11 @@ def build(sample_note: str | None = None) -> dict:
     weeks = weeks[-HISTORY_WEEKS:]
     ids = [w["week"] for w in weeks]
     pos = {w: i for i, w in enumerate(ids)}
-    meta = {c["code"]: c for c in countries()}
+    latest_i = len(weeks) - 1
+    prev_i = pos.get(same_week_last_year(ids[latest_i]))
 
-    def cell(w: dict, code: str):
-        row = w["countries"].get(code)
+    def cell(w: dict, group: str, code: str):
+        row = w.get(group, {}).get(code)
         if not row:
             return None
         d = dict(zip(w["fields"], row))
@@ -69,41 +71,43 @@ def build(sample_note: str | None = None) -> dict:
                 light += c["light"]; obs += c["obs"]; usable += 1
         return (light / obs) if usable >= MIN_USABLE and obs > 0 else None
 
-    codes = sorted({code for w in weeks for code in w["countries"]})
-    out_countries, history = [], {}
-    latest_i = len(weeks) - 1
-    for code in codes:
-        series = [cell(w, code) for w in weeks]
-        last = series[latest_i]
-        if not last or last["land"] < 1:
-            continue
-        trend = [rolling(series, i) for i in range(len(series))]
-        weekly = [(c["light"] / c["obs"]) if c and c["obs"] > 0 else None for c in series]
-        prev_i = pos.get(same_week_last_year(ids[latest_i]))
-        t_now = trend[latest_i]
-        t_prev = trend[prev_i] if prev_i is not None else None
-        yoy = (t_now / t_prev - 1) if t_now and t_prev else None
-        m = meta.get(code, {})
-        out_countries.append({
-            "code": code,
-            "name": m.get("name", code),
-            "continent": m.get("continent"),
-            "region": m.get("region"),
-            "pop": m.get("pop"),
-            "land_km2": r(last["land"], 0),
-            "brightness": r(weekly[latest_i], 3),
-            "trend": r(t_now, 3),
-            "trend_last_year": r(t_prev, 3),
-            "yoy": r(yoy, 4),
-            "coverage": r(last["cov"], 3),
-            "clear_nights": r(last["clear"], 3),
-            "quality": quality(last["cov"]),
-        })
-        history[code] = {
-            "w": [r(x, 3) for x in weekly],
-            "t": [r(x, 3) for x in trend],
-            "q": "".join(quality(c["cov"] if c else None)[0] for c in series),
-        }
+    def entities(group: str, info: dict):
+        rows, history = [], {}
+        for code in sorted({code for w in weeks for code in w.get(group, {})}):
+            series = [cell(w, group, code) for w in weeks]
+            last = series[latest_i]
+            if not last or last["land"] <= 0 or code not in info:
+                continue
+            trend = [rolling(series, i) for i in range(len(series))]
+            weekly = [(c["light"] / c["obs"]) if c and c["obs"] > 0 else None for c in series]
+            t_now = trend[latest_i]
+            t_prev = trend[prev_i] if prev_i is not None else None
+            yoy = (t_now / t_prev - 1) if t_now and t_prev else None
+            rows.append({
+                **info[code],
+                "code": code,
+                "land_km2": r(last["land"], 0),
+                "brightness": r(weekly[latest_i], 3),
+                "trend": r(t_now, 3),
+                "trend_last_year": r(t_prev, 3),
+                "yoy": r(yoy, 4),
+                "coverage": r(last["cov"], 3),
+                "clear_nights": r(last["clear"], 3),
+                "quality": quality(last["cov"]),
+            })
+            history[code] = {
+                "w": [r(x, 3) for x in weekly],
+                "t": [r(x, 3) for x in trend],
+                "q": "".join(quality(c["cov"] if c else None)[0] for c in series),
+            }
+        return rows, history
+
+    cinfo = {c["code"]: {"name": c["name"], "continent": c["continent"], "region": c["region"], "pop": c["pop"]}
+             for c in countries()}
+    sinfo = {s["id"]: {"name": s["name"], "kind": s["kind"], "country": s["country"],
+                       "lat": s["lat"], "lon": s["lon"], "radius_km": s["radius_km"]} for s in load_sites()}
+    out_countries, history = entities("countries", cinfo)
+    out_sites, site_history = entities("sites", sinfo)
 
     eligible = [c for c in out_countries
                 if c["yoy"] is not None and c["land_km2"] >= MOVER_MIN_KM2
@@ -121,10 +125,12 @@ def build(sample_note: str | None = None) -> dict:
         "risers": [c["code"] for c in reversed(eligible[-8:])],
         "fallers": [c["code"] for c in eligible[:8]],
         "countries": out_countries,
+        "site_kinds": json.loads(SITES.read_text()).get("kinds", {}) if SITES.exists() else {},
+        "sites": out_sites,
     }
     write_json(SITE_DATA / "summary.json", summary)
-    write_json(SITE_DATA / "history.json", {"weeks": ids, "series": history})
-    print(f"site data: {len(out_countries)} countries, {len(ids)} weeks, latest {latest['week']}")
+    write_json(SITE_DATA / "history.json", {"weeks": ids, "series": history, "sites": site_history})
+    print(f"site data: {len(out_countries)} countries, {len(out_sites)} sites, {len(ids)} weeks, latest {latest['week']}")
     return summary
 
 
