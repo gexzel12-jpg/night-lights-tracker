@@ -42,9 +42,9 @@
         <div id="legend" class="legend"></div>
       </div>
       <div class="wrap timebar" id="timebar">
-        <button id="play" type="button">Play</button>
-        <input type="range" id="week" aria-label="Week shown on the map" step="1">
-        <output id="weeklabel" for="week"></output>
+        <button id="play" type="button" class="play">Play</button>
+        <input type="range" id="week" class="week" aria-label="Week shown on the map" step="1">
+        <output id="weeklabel" for="week" class="weeklabel"></output>
       </div>
       <div class="mapwrap"><svg id="worldmap" role="img" aria-label="World map of night lights"></svg>
         <div id="tip" class="tip" hidden></div>
@@ -108,8 +108,13 @@
       <p id="i-dek" class="dek"></p>
     </div>
     <figure class="mapband">
+      <div class="wrap timebar" id="i-timebar">
+        <button id="i-play" type="button" class="play">Play</button>
+        <input type="range" id="i-week" class="week" aria-label="Week shown on the industry map" step="1">
+        <output id="i-weeklabel" for="i-week" class="weeklabel"></output>
+      </div>
       <svg id="sitemap" role="img" aria-label="Map of tracked industrial sites"></svg>
-      <figcaption class="wrap"><span class="sw" style="background:#26c06a"></span> brighter than a year ago &nbsp; <span class="sw" style="background:#f0524a"></span> darker &nbsp; <span class="sw" style="background:#8a857a"></span> not enough clear nights. Click a dot for its history.</figcaption>
+      <figcaption class="wrap"><span class="sw" style="background:#26c06a"></span> brighter than a year ago &nbsp; <span class="sw" style="background:#f0524a"></span> darker &nbsp; <span class="sw" style="background:#8a857a"></span> not enough clear nights. Drag the slider to go back through the past year; click a dot for its history.</figcaption>
     </figure>
     <div class="wrap">
       <div id="i-groups" class="groups"></div>

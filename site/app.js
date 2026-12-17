@@ -93,31 +93,39 @@ function weekText(i) {
   const f = d => d.toLocaleDateString(undefined, {month: "short", day: "numeric", timeZone: "UTC"});
   return `Week ${+H.weeks[i].split("-W")[1]}: ${f(a)} to ${f(b)}, ${b.getUTCFullYear()}`;
 }
-function setupSlider() {
-  const r = $("week"), last = H.weeks.length - 1, lw = new Set(S.lights_weeks || []);
-  const first = Math.max(0, H.weeks.findIndex(w => lw.has(w)) >= 0 ? H.weeks.findIndex(w => lw.has(w)) : last);
-  r.min = first; r.max = last; r.value = last; wi = last;
-  $("timebar").hidden = first === last;
-  const go = () => { wi = +r.value; $("weeklabel").textContent = weekText(wi); paint(); };
+function makeSlider(p, onChange) {
+  // p is the id prefix: "" for the world map, "i-" for the industry map
+  const r = $(p + "week"), btn = $(p + "play"), lab = $(p + "weeklabel"), last = H.weeks.length - 1, lw = new Set(S.lights_weeks || []);
+  const found = H.weeks.findIndex(w => lw.has(w)), first = found >= 0 ? found : last;
+  let timer = null;
+  r.min = first; r.max = last; r.value = last;
+  $(p + "timebar").hidden = first === last;
+  const go = () => { lab.textContent = weekText(+r.value); onChange(+r.value); };
+  const stop = () => { clearInterval(timer); timer = null; btn.textContent = "Play"; };
   r.addEventListener("input", go);
-  $("play").addEventListener("click", () => {
-    if (playing) { clearInterval(playing); playing = null; $("play").textContent = "Play"; return; }
+  btn.addEventListener("click", () => {
+    if (timer) return stop();
     if (+r.value >= last) r.value = first;
-    $("play").textContent = "Pause";
-    playing = setInterval(() => {
-      r.value = +r.value + 1; go();
-      if (+r.value >= last) { clearInterval(playing); playing = null; $("play").textContent = "Play"; }
-    }, 650);
+    btn.textContent = "Pause";
+    timer = setInterval(() => { r.value = +r.value + 1; go(); if (+r.value >= last) stop(); }, 650);
     go();
   });
-  for (const w of lw) { const im = new Image(); im.src = `data/lights/${w}.png`; }  // preload for smooth playback
-  $("weeklabel").textContent = weekText(last);
+  lab.textContent = weekText(last);
+}
+function lightsHref(i) {
+  const wk = H.weeks[i];
+  return i === H.weeks.length - 1 || !(S.lights_weeks || []).includes(wk) ? "data/lights.png" : `data/lights/${wk}.png`;
+}
+function setupSlider() {
+  wi = H.weeks.length - 1;
+  makeSlider("", i => { wi = i; paint(); });
+  for (const w of S.lights_weeks || []) { const im = new Image(); im.src = `data/lights/${w}.png`; }  // preload for smooth playback
 }
 
 function paint() {
   const img = d3.select("#lightsimg");
-  const last = H.weeks.length - 1, i = wi ?? last, wk = H.weeks[i];
-  img.attr("href", i === last || !(S.lights_weeks || []).includes(wk) ? "data/lights.png" : `data/lights/${wk}.png`);
+  const i = wi ?? H.weeks.length - 1;
+  img.attr("href", lightsHref(i));
   mapSel.attr("fill", f => {
     const c = byCode[f.id] && at(f.id, i);
     if (mode === "lights") return "#16161a";
@@ -262,7 +270,7 @@ function industry() {
   }).join("");
 }
 
-let siteMapDrawn = false, siteDots = null;
+let siteMapDrawn = false, siteDots = null, swi = null, siteImg = null;
 function siteMap() {
   if (siteMapDrawn || !world) return;
   siteMapDrawn = true;
@@ -275,18 +283,34 @@ function siteMap() {
   g.append("g").selectAll("path").data(topojson.feature(world, Object.values(world.objects)[0]).features).join("path")
     .attr("class", "c").attr("d", d3.geoPath(pr)).attr("fill", "#16161a");
   const [x0, y0] = pr([-180, 90]), [x1, y1] = pr([180, -90]);
-  g.append("image").attr("href", "data/lights.png").attr("x", x0).attr("y", y0).attr("width", x1 - x0).attr("height", y1 - y0)
+  siteImg = g.append("image").attr("href", "data/lights.png").attr("x", x0).attr("y", y0).attr("width", x1 - x0).attr("height", y1 - y0)
     .attr("preserveAspectRatio", "none").attr("opacity", .45).style("pointer-events", "none");
   siteDots = g.append("g").selectAll("a").data(S.sites || []).join("a").attr("href", d => "#s-" + d.code);
   const dots = siteDots;
   dots.append("circle").attr("cx", d => pr([d.lon, d.lat])[0]).attr("cy", d => pr([d.lon, d.lat])[1]).attr("r", 4.5)
-    .attr("fill", d => d.yoy == null ? "#8a857a" : d.yoy >= 0 ? cv("--gain") : cv("--loss")).attr("stroke", "#060607").attr("stroke-width", 1)
-    .attr("vector-effect", "non-scaling-stroke");
-  dots.append("title").text(d => `${d.name}: ${pct(d.yoy)} on a year ago`);
+    .attr("stroke", "#060607").attr("stroke-width", 1).attr("vector-effect", "non-scaling-stroke");
+  dots.append("title");
+  swi = H.weeks.length - 1;
+  makeSlider("i-", i => { swi = i; paintSites(); });
+  paintSites();
   svg.call(d3.zoom().scaleExtent([1, 12]).translateExtent([[0, 0], [W, Hh]]).on("zoom", e => {
     g.attr("transform", e.transform);
     dots.selectAll("circle").attr("r", 4.5 / Math.sqrt(e.transform.k));
   }));
+}
+
+function siteAt(code, i) {
+  const h = H.sites?.[code];
+  if (!h) return null;
+  const t = h.t[i], p = i >= 52 ? h.t[i - 52] : null;
+  return {trend: t, yoy: t && p ? t / p - 1 : null};
+}
+function paintSites() {
+  if (!siteDots) return;
+  const i = swi ?? H.weeks.length - 1;
+  siteImg.attr("href", lightsHref(i));
+  siteDots.select("circle").attr("fill", d => { const v = siteAt(d.code, i); return !v || v.yoy == null ? "#8a857a" : v.yoy >= 0 ? cv("--gain") : cv("--loss"); });
+  siteDots.select("title").text(d => `${d.name}: ${pct(siteAt(d.code, i)?.yoy)} on a year ago`);
 }
 
 /* ---------- style lab ---------- */
@@ -325,7 +349,7 @@ function applyStyle(redraw = true) {
   try { localStorage.setItem("nl-style", JSON.stringify(style)); } catch (e) {}
   if (redraw && S) {
     paint(); movers(); table(); industry(); chart();
-    siteDots?.selectAll("circle").attr("fill", d => d.yoy == null ? "#8a857a" : d.yoy >= 0 ? cv("--gain") : cv("--loss"));
+    paintSites();
   }
 }
 

@@ -40,9 +40,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,th:focus-visible{outlin
 .mapwrap{position:relative}
 .timebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:4px;padding-bottom:10px}
 .timebar[hidden]{display:none}
-#play{font:500 14px var(--body);color:var(--bg);background:var(--ink);border:0;border-radius:4px;padding:8px 14px;min-height:44px;min-width:72px;cursor:pointer}
-#week{flex:1 1 260px;accent-color:var(--sodium);min-height:44px;cursor:pointer}
-#weeklabel{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;min-width:16em}
+#i-timebar{padding-top:12px}
+.play{font:500 14px var(--body);color:var(--bg);background:var(--ink);border:0;border-radius:4px;padding:8px 14px;min-height:44px;min-width:72px;cursor:pointer}
+.week{flex:1 1 260px;accent-color:var(--sodium);min-height:44px;cursor:pointer}
+.weeklabel{font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums;min-width:16em}
 #worldmap{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
 #worldmap .c{stroke:#2c2c33;stroke-width:.4;vector-effect:non-scaling-stroke}
 #worldmap .c:hover{stroke:var(--ink);stroke-width:1.2}
