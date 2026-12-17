@@ -136,3 +136,21 @@ def _get(url: str, stream: bool = False, tries: int = 5):
             wait = 2 ** attempt * 5
             print(f"  retry {attempt + 1} for {url} in {wait}s ({e})", flush=True)
             time.sleep(wait)
+
+
+def latest_available_week(today: dt.date | None = None, max_back: int = 12) -> str | None:
+    """Newest ISO week whose seven days all have tiles in a NASA archive (standard lags ~6 weeks)."""
+    from common import iso_week_days, latest_complete_week, weeks_between
+    newest = latest_complete_week(today)
+    year, wk = newest.split("-W")
+    oldest_day = dt.date.fromisocalendar(int(year), int(wk), 1) - dt.timedelta(weeks=max_back)
+    oldest = f"{oldest_day.isocalendar()[0]}-W{oldest_day.isocalendar()[1]:02d}"
+    for week in reversed(weeks_between(oldest, newest)):
+        days = iso_week_days(week)
+        if list_day(days[-1]) and list_day(days[0]):
+            return week
+    return None
+
+
+if __name__ == "__main__":
+    print(latest_available_week() or "")

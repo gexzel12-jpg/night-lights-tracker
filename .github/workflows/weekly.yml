@@ -29,12 +29,17 @@ jobs:
       skip: ${{ steps.w.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests numpy
       - id: w
         run: |
           WEEK="${{ github.event.inputs.week }}"
           if [ -z "$WEEK" ]; then
-            WEEK=$(python3 -c "import sys; sys.path.insert(0,'pipeline'); from common import latest_complete_week; print(latest_complete_week())")
+            # newest week NASA has fully published (the standard archive runs about 6 weeks behind)
+            WEEK=$(cd pipeline && python3 laads.py)
           fi
+          if [ -z "$WEEK" ]; then echo "::error::NASA has no complete week in the last 12 weeks"; exit 1; fi
           echo "week=$WEEK" >> "$GITHUB_OUTPUT"
           if [ -f "data/weeks/$WEEK.json" ] && [ -z "${{ github.event.inputs.week }}" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
           echo "Processing $WEEK"
