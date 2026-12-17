@@ -16,6 +16,7 @@
   <nav>
     <a href="#map">World</a>
     <a href="#industry">Industry</a>
+    <a href="#gdp">Lights vs GDP</a>
     <a href="#movers">Movers</a>
     <a href="#countries">All countries</a>
     <a href="#method">Method</a>
@@ -126,6 +127,28 @@
     </div>
   </section>
 
+  <section id="gdp" class="view" hidden>
+    <div class="hero wrap">
+      <p class="dateline">Lights vs GDP</p>
+      <h1 id="g-head">Do the lights agree with the official numbers?</h1>
+      <p id="g-dek" class="dek"></p>
+    </div>
+    <div class="wrap">
+      <div class="tabs" role="group" aria-label="Year" id="g-years"></div>
+      <svg id="scatter" role="img" aria-label="Scatter plot of light change against GDP growth by country"></svg>
+      <p class="note" id="g-note"></p>
+      <div class="movers">
+        <div><h3>Brighter than GDP suggests</h3><ol id="g-over" class="rank gdp"></ol></div>
+        <div><h3>Darker than GDP suggests</h3><ol id="g-under" class="rank gdp"></ol></div>
+      </div>
+      <h2 class="band">Reading this chart</h2>
+      <div class="method">
+        <p>Each dot is a country. Across is official real GDP growth from the IMF's World Economic Outlook; up is how much brighter or darker the country was than in the same weeks a year earlier, counting only weeks with clear skies. The line is the best fit across all countries.</p>
+        <p>Light usually swings more than GDP: research using this satellite finds about a 1.5% change in light for each 1% of GDP in developing economies. The interesting countries are the ones far from the line. Big gaps can mean unusual weather or snow, a blackout, a shift to LED street lights, an economy driven by services that don't glow, or official figures that are too rosy. The IMF's figure for the current year is an estimate and will be revised.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="country" class="view" hidden>
     <div class="wrap band">
       <a href="#map" class="back" id="back">← World map</a>
@@ -136,6 +159,7 @@
         <svg id="chart" role="img" aria-label="Brightness over time"></svg>
         <div id="qstrip" class="qstrip" aria-label="Weekly data quality"></div>
         <p class="key"><span class="k now"></span>Four-week average <span class="k last"></span>Same weeks a year earlier <span class="k dot"></span>Single weeks <span class="k strip"></span>Strip: share of land seen each week, darker is less</p>
+        <div id="c-gdp"></div>
       </div>
     </div>
   </section>

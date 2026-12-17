@@ -55,7 +55,7 @@ def main():
 
     rng = np.random.default_rng(7)
     end = latest_complete_week()
-    start = iso_week_days(end)[0].replace(year=iso_week_days(end)[0].year - 2)
+    start = iso_week_days(end)[0].replace(year=iso_week_days(end)[0].year - 3)
     weeks = weeks_between(f"{start.isocalendar()[0]}-W{start.isocalendar()[1]:02d}", end)
 
     profile = {}
@@ -69,6 +69,12 @@ def main():
         growth = rng.normal(0.02, 0.05)
         cloudiness = 0.35 + 0.3 * math.exp(-(lat / 15) ** 2) + rng.uniform(-0.1, 0.1)
         profile[c["code"]] = (land, lat, base, growth, cloudiness)
+
+    # Sample "official" GDP growth, loosely tied to each country's light trend, plus noise.
+    years = sorted({int(w[:4]) for w in weeks})
+    gdp = {code: {str(y): round(1.8 + 45 * growth + rng.normal(0, 1.6), 1) for y in years}
+           for code, (land, lat, base, growth, cloudiness) in profile.items()}
+    write_json(DATA / "gdp_imf.json", {"source": "SAMPLE", "growth": gdp})
 
     sprof = {}
     for st in load_sites():

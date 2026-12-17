@@ -43,6 +43,16 @@ Add, remove or move sites by editing that file; the next run picks them up. The 
 set by hand and are approximate, so check each one on a map before quoting a figure. A site that is
 added later has no history until the backfill job is run again for past weeks.
 
+### Lights vs GDP
+
+`pipeline/fetch_gdp.py` downloads annual real GDP growth for every country from the IMF World
+Economic Outlook (DataMapper API, indicator `NGDP_RPCH`) each week. `build_site.py` then compares,
+for each calendar year, a country's change in light (same ISO weeks as the year before, clear weeks
+only, at least 12 usable weeks in both years) with that growth figure. The site shows a scatter plot,
+the correlation and best-fit slope across countries, and the countries furthest above and below the
+line. The current year's IMF figure is a projection and is revised each April and October. Quarterly
+official GDP isn't available for most countries from one free feed, which is why this is annual.
+
 ### Known limits
 
 * Cloudy seasons leave some tropical countries with thin coverage for weeks.

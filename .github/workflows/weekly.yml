@@ -81,6 +81,9 @@ jobs:
           path: .cache/partial/${{ needs.plan.outputs.week }}/
           merge-multiple: true
       - run: python pipeline/merge_week.py --week ${{ needs.plan.outputs.week }}
+      - name: Refresh IMF GDP figures
+        run: python pipeline/fetch_gdp.py
+        continue-on-error: true   # keep last week's file if the IMF API is down
       - run: python pipeline/build_site.py
       - name: Commit data
         run: |

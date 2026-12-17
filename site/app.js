@@ -226,6 +226,8 @@ function country(code, isSite = false) {
     ["Land seen this week", c.coverage == null ? "–" : Math.round(c.coverage * 100) + "%"],
     [isSite ? "Land inside the circle" : "Land area", Math.round(c.land_km2).toLocaleString() + ' <small class="dim" style="font-size:14px">km²</small>'],
   ].map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("");
+  const g = !isSite && h.gdp ? h.gdp.filter(r => r[2] != null) : [];
+  $("c-gdp").innerHTML = g.length ? `<h3>Lights vs official GDP</h3><table><thead><tr><th>Year</th><th class="num">Light change</th><th class="num">GDP growth (IMF)</th></tr></thead><tbody>${g.map(([y, l, d]) => `<tr><td>${y}${S.gdp.years[y] && !S.gdp.years[y].full_year ? " so far" : ""}</td><td class="num ${sign(l)}">${pct(l)}</td><td class="num ${sign(d)}">${pct(d)}</td></tr>`).join("")}</tbody></table>` : "";
   $("qstrip").innerHTML = [...h.q].map((q, i) => `<i style="background:${qColor[{g: "good", f: "fair", l: "low", n: "none"}[q]]}" title="${esc(H.weeks[i])}"></i>`).join("");
   chart();
 }
@@ -313,6 +315,64 @@ function paintSites() {
   siteDots.select("title").text(d => `${d.name}: ${pct(siteAt(d.code, i)?.yoy)} on a year ago`);
 }
 
+/* ---------- lights vs gdp ---------- */
+let gYear = null;
+function gdpView() {
+  const G = S.gdp || {years: {}}, years = Object.keys(G.years);
+  if (!years.length) {
+    $("g-dek").textContent = "This comparison appears once a full year of weekly data and the IMF figures are in.";
+    $("g-years").innerHTML = ""; d3.select("#scatter").selectAll("*").remove(); return;
+  }
+  if (!gYear || !G.years[gYear]) gYear = years[years.length - 1];
+  $("g-years").innerHTML = years.map(y => `<button data-y="${y}" aria-pressed="${y === gYear}">${y}${G.years[y].full_year ? "" : " so far"}</button>`).join("");
+  $("g-years").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { gYear = b.dataset.y; gdpView(); }));
+  const Y = G.years[gYear], n = Y.rows.length;
+  const strength = Y.corr == null ? "" : Y.corr >= 0.6 ? "moved together closely" : Y.corr >= 0.3 ? "moved together loosely" : "barely moved together";
+  $("g-head").textContent = Y.corr == null ? `Lights and GDP in ${gYear}` : `In ${gYear}${Y.full_year ? "" : " so far"}, lights and official GDP ${strength}`;
+  $("g-dek").textContent = `Across ${n} countries the correlation is ${Y.corr?.toFixed(2) ?? "–"}. On average, each 1% of GDP growth came with ${Y.slope == null ? "–" : Y.slope.toFixed(1) + "%"} more light.` + (Y.full_year ? "" : ` Light is compared over weeks 1 to ${Y.through_week} of both years.`);
+  $("g-note").textContent = `GDP: ${G.source || "not loaded"}. Light: change against the same weeks a year earlier, clear weeks only.`;
+  const resid = Y.rows.map(([c, l, g]) => ({c, l, g, e: l - (Y.intercept + Y.slope * g)})).filter(d => byCode[d.c] && (byCode[d.c].land_km2 || 0) >= 5000);
+  resid.sort((a, b) => b.e - a.e);
+  const li = d => `<li><a href="#c-${esc(d.c.toLowerCase())}"><span class="name">${esc(byCode[d.c].name)}</span><span class="val ${sign(d.l)}">${pct(d.l)}<small>light</small></span><span class="val">${pct(d.g)}<small>GDP</small></span></a></li>`;
+  $("g-over").innerHTML = resid.slice(0, 8).map(li).join("");
+  $("g-under").innerHTML = resid.slice(-8).reverse().map(li).join("");
+  scatter();
+}
+function scatter() {
+  if ($("gdp").hidden || !S.gdp?.years?.[gYear]) return;
+  const Y = S.gdp.years[gYear], svg = d3.select("#scatter"), el = $("scatter");
+  const w = el.clientWidth, ht = el.clientHeight, m = {t: 16, r: 16, b: 40, l: 52};
+  svg.selectAll("*").remove(); svg.attr("viewBox", `0 0 ${w} ${ht}`);
+  const rows = Y.rows.filter(([c]) => byCode[c]);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const gx = d3.extent(rows, d => d[2]), ly = d3.extent(rows, d => d[1]);
+  const x = d3.scaleLinear([clamp(gx[0], -0.15, 0), clamp(gx[1], 0, 0.15)], [m.l, w - m.r]).nice();
+  const y = d3.scaleLinear([clamp(ly[0], -0.4, 0), clamp(ly[1], 0, 0.4)], [ht - m.b, m.t]).nice();
+  const ax = svg.append("g").attr("color", "#7a756b").attr("font-size", 12);
+  ax.append("g").attr("transform", `translate(0,${ht - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, w / 90)).tickFormat(d3.format("+.0%")).tickSize(-(ht - m.t - m.b))).call(g => g.select(".domain").remove()).call(g => g.selectAll(".tick line").attr("stroke", "#2a2925"));
+  ax.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat(d3.format("+.0%")).tickSize(-(w - m.l - m.r))).call(g => g.select(".domain").remove()).call(g => g.selectAll(".tick line").attr("stroke", "#2a2925"));
+  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", m.t).attr("y2", ht - m.b).attr("stroke", "#4a4840");
+  svg.append("line").attr("x1", m.l).attr("x2", w - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#4a4840");
+  svg.append("text").attr("x", w - m.r).attr("y", ht - 6).attr("text-anchor", "end").attr("fill", "#9c968a").attr("font-size", 12).text("Official real GDP growth (IMF) →");
+  svg.append("text").attr("x", m.l + 6).attr("y", m.t + 12).attr("fill", "#9c968a").attr("font-size", 12).text("↑ Change in night light");
+  if (Y.slope != null) {
+    const [a, b] = x.domain();
+    svg.append("line").attr("x1", x(a)).attr("y1", y(Y.intercept + Y.slope * a)).attr("x2", x(b)).attr("y2", y(Y.intercept + Y.slope * b))
+      .attr("stroke", cv("--sodium")).attr("stroke-width", 1.6).attr("stroke-dasharray", "5 4");
+  }
+  const big = rows.filter(([c]) => (byCode[c].land_km2 || 0) >= 5000).map(([c, l, g]) => ({c, e: Math.abs(l - (Y.intercept + Y.slope * g))})).sort((a, b) => b.e - a.e).slice(0, 8).map(d => d.c);
+  const dot = svg.append("g").selectAll("a").data(rows).join("a").attr("href", d => "#c-" + d[0].toLowerCase()).attr("class", "dot");
+  dot.append("circle").attr("cx", d => x(clamp(d[2], ...x.domain()))).attr("cy", d => y(clamp(d[1], ...y.domain())))
+    .attr("r", d => 2.5 + Math.sqrt(byCode[d[0]].pop || 0) / 9000)
+    .attr("fill", d => d[1] >= 0 ? cv("--gain") : cv("--loss")).attr("fill-opacity", .55).attr("stroke", "#0b0b0d").attr("stroke-width", .6);
+  dot.append("title").text(d => `${byCode[d[0]].name}: light ${pct(d[1])}, GDP ${pct(d[2])}`);
+  svg.append("g").selectAll("text").data(rows.filter(d => big.includes(d[0]))).join("text")
+    .attr("x", d => x(clamp(d[2], ...x.domain())) + 7).attr("y", d => y(clamp(d[1], ...y.domain())) + 4)
+    .attr("fill", "#ebe5d8").attr("font-size", 12).text(d => byCode[d[0]].name);
+}
+const scatterObserver = new ResizeObserver(() => scatter());
+scatterObserver.observe($("scatter"));
+
 /* ---------- style lab ---------- */
 const HEAD_FONTS = ["Newsreader", "Fraunces", "Playfair Display", "DM Serif Display", "Libre Caslon Text", "Source Serif 4", "Space Grotesk", "Archivo", "Inter Tight", "Syne", "Bebas Neue"];
 const BODY_FONTS = ["IBM Plex Sans", "Inter", "Source Sans 3", "Work Sans", "Public Sans", "Karla", "Lato", "Atkinson Hyperlegible", "IBM Plex Mono", "JetBrains Mono"];
@@ -348,7 +408,7 @@ function applyStyle(redraw = true) {
   document.body.style.background = style.bg;
   try { localStorage.setItem("nl-style", JSON.stringify(style)); } catch (e) {}
   if (redraw && S) {
-    paint(); movers(); table(); industry(); chart();
+    paint(); movers(); table(); industry(); chart(); scatter();
     paintSites();
   }
 }
@@ -391,11 +451,12 @@ applyStyle(false);
 /* ---------- routing ---------- */
 function route() {
   const hsh = location.hash.slice(1);
-  const view = hsh.startsWith("c-") || hsh.startsWith("s-") ? "country" : hsh === "industry" ? "industry" : "home";
-  for (const v of ["home", "industry", "country"]) $(v).hidden = v !== view;
-  document.querySelectorAll(".top nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#industry" ? view === "industry" : false));
-  if (view === "country") { country(hsh.startsWith("s-") ? hsh.slice(2) : hsh.slice(2).toUpperCase(), hsh.startsWith("s-")); scrollTo(0, 0); }
-  else if (view === "industry") { current = null; scrollTo(0, 0); siteMap(); }
+  const view = hsh.startsWith("c-") || hsh.startsWith("s-") ? "country" : hsh === "industry" || hsh === "gdp" ? hsh : "home";
+  for (const v of ["home", "industry", "gdp", "country"]) $(v).hidden = v !== view;
+  document.querySelectorAll(".top nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + view));
+  if (view === "country") { country(hsh.startsWith("s-") ? hsh.slice(2) : hsh.slice(2).toUpperCase(), hsh.startsWith("s-")); requestAnimationFrame(() => scrollTo(0, 0)); }
+  else if (view === "industry") { current = null; requestAnimationFrame(() => scrollTo(0, 0)); siteMap(); }
+  else if (view === "gdp") { current = null; requestAnimationFrame(() => scrollTo(0, 0)); gdpView(); }
   else { current = null; if (hsh) document.getElementById(hsh)?.scrollIntoView(); }
 }
 addEventListener("hashchange", route);

@@ -28,6 +28,7 @@ MOVER_MIN_KM2 = 5_000      # skip micro-states for the movers list: a few pixels
 MOVER_MIN_BRIGHTNESS = 0.3  # nW/cm^2/sr; very dark countries have noisy ratios
 HISTORY_WEEKS = 156
 LIGHTS_WEEKS = 52
+MIN_GDP_WEEKS = 12
 
 
 def quality(cov: float | None) -> str:
@@ -122,6 +123,9 @@ def build(sample_note: str | None = None) -> dict:
             lights_weeks.append(p.stem)
         else:
             p.unlink()
+    gdp = gdp_compare(weeks, out_countries)
+    for code, rows in gdp.pop("by_country").items():
+        history[code]["gdp"] = rows
     latest = weeks[-1]
     summary = {
         "generated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
@@ -137,11 +141,70 @@ def build(sample_note: str | None = None) -> dict:
         "site_kinds": json.loads(SITES.read_text()).get("kinds", {}) if SITES.exists() else {},
         "sites": out_sites,
         "lights_weeks": lights_weeks,
+        "gdp": gdp,
     }
     write_json(SITE_DATA / "summary.json", summary)
     write_json(SITE_DATA / "history.json", {"weeks": ids, "series": history, "sites": site_history})
     print(f"site data: {len(out_countries)} countries, {len(out_sites)} sites, {len(ids)} weeks, latest {latest['week']}")
     return summary
+
+
+def gdp_compare(weeks: list[dict], out_countries: list[dict]) -> dict:
+    """Year-on-year change in light vs official real GDP growth, per country and calendar year.
+
+    Light change for year Y compares the same ISO week numbers in Y and Y-1 (so a year in progress
+    is compared like-for-like), using only good or fair weeks, area-weighted. A country-year needs
+    at least MIN_GDP_WEEKS usable weeks in both years.
+    """
+    path = DATA / "gdp_imf.json"
+    gdp = json.loads(path.read_text())["growth"] if path.exists() else {}
+    by_year: dict[int, dict[int, dict]] = {}
+    for w in weeks:
+        y, n = map(int, w["week"].split("-W"))
+        by_year.setdefault(y, {})[n] = w
+    codes = [c["code"] for c in out_countries]
+    years = sorted(y for y in by_year if y - 1 in by_year)
+    per_year, by_country = {}, {c: [] for c in codes}
+    for y in years:
+        nums = sorted(set(by_year[y]) & set(by_year[y - 1]))
+        full = len(nums) >= 50
+        rows = []
+        for code in codes:
+            sums = []
+            for yy in (y, y - 1):
+                light = obs = 0.0
+                usable = 0
+                for n in nums:
+                    row = by_year[yy][n]["countries"].get(code)
+                    if not row:
+                        continue
+                    d = dict(zip(by_year[yy][n]["fields"], row))
+                    if d["land_km2"] and quality(d["obs_km2"] / d["land_km2"]) in ("good", "fair"):
+                        light += d["light"]; obs += d["obs_km2"]; usable += 1
+                sums.append((light / obs) if usable >= MIN_GDP_WEEKS and obs else None)
+            lg = (sums[0] / sums[1] - 1) if sums[0] and sums[1] else None
+            g = gdp.get(code, {}).get(str(y))
+            if lg is not None:
+                by_country[code].append([y, r(lg, 4), r(g / 100, 4) if g is not None else None])
+            if lg is not None and g is not None:
+                rows.append([code, r(lg, 4), r(g / 100, 4)])
+        if len(rows) >= 10:
+            xs = [x[2] for x in rows]; ys = [x[1] for x in rows]
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            sxx = sum((x - mx) ** 2 for x in xs); syy = sum((v - my) ** 2 for v in ys)
+            sxy = sum((x - mx) * (v - my) for x, v in zip(xs, ys))
+            slope = sxy / sxx if sxx else None
+            corr = sxy / (sxx * syy) ** 0.5 if sxx and syy else None
+        else:
+            slope = corr = None
+        if not rows:
+            continue
+        last_wk = max(nums) if nums else None
+        per_year[str(y)] = {"rows": rows, "full_year": full, "through_week": last_wk,
+                            "corr": r(corr, 3), "slope": r(slope, 3),
+                            "intercept": r(my - slope * mx, 4) if slope is not None else None}
+    return {"source": "IMF World Economic Outlook" if gdp else None, "years": per_year,
+            "by_country": {c: v for c, v in by_country.items() if v}}
 
 
 if __name__ == "__main__":
