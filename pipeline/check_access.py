@@ -27,3 +27,29 @@ if r.ok:
             print(label, f.status_code, f.headers.get("content-type"), f.headers.get("content-length"),
                   "redirects:", [(x.status_code, x.url.split('?')[0]) for x in f.history])
             f.close()
+
+# Near-real-time archive: recent days, listing and one file, with and without the token.
+import datetime as _dt
+nrt = "https://nrt3.modaps.eosdis.nasa.gov/archive/allData/5200/VNP46A2_NRT"
+today = _dt.date.today()
+for back in range(1, 15):
+    d = today - _dt.timedelta(days=back)
+    url = f"{nrt}/{d.year}/{d.timetuple().tm_yday:03d}.json"
+    for label, h in [("nrt listing, no token", UA), ("nrt listing, token", {**UA, **AUTH})]:
+        try:
+            r = requests.get(url, headers=h, timeout=60)
+            print(d, label, r.status_code, r.headers.get("content-type"), r.text[:120].replace("\n", " "))
+        except requests.RequestException as e:
+            print(d, label, "error", e)
+    if r.ok and "json" in r.headers.get("content-type", ""):
+        j = r.json(); items = j.get("content", j) if isinstance(j, dict) else j
+        it = next((i for i in items if isinstance(i, dict) and i.get("name", "").endswith(".h5")), None)
+        if it:
+            link = it.get("downloadsLink") or url[:-5] + "/" + it["name"]
+            print("nrt example:", it["name"], "->", link.split("?")[0])
+            for label, h in [("nrt file, no token", UA), ("nrt file, token", {**UA, **AUTH})]:
+                f = requests.get(link, headers=h, timeout=120, stream=True)
+                print(label, f.status_code, f.headers.get("content-type"), f.headers.get("content-length"),
+                      "redirects:", [(x.status_code, x.url.split('?')[0]) for x in f.history])
+                f.close()
+            break

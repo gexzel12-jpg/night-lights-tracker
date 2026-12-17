@@ -152,3 +152,4 @@ td a:hover{text-decoration:underline;text-decoration-color:var(--sodium)}
 .mini span:last-child{font-variant-numeric:tabular-nums;font-weight:500}
 .mini svg{height:54px;margin-top:4px}
 .mini .pos{color:var(--gain)}.mini .neg{color:var(--loss)}
+.brand .tld{font-size:.6em;color:var(--mute);margin-left:1px;font-style:normal}

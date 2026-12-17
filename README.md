@@ -1,4 +1,6 @@
-# Global night lights tracker
+# NiteGDP.com
+
+A global night lights tracker.
 
 A weekly, whole-globe tracker of nighttime light built from NASA's Black Marble satellite product.
 Every Tuesday a GitHub Actions job downloads the week that just ended's satellite tiles, cleans them,

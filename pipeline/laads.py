@@ -70,6 +70,8 @@ def list_day(day: dt.date) -> dict[tuple[int, int], str]:
             print(f"  listing failed for {url}: {e}", flush=True)
             continue
         if resp.status_code != 200 or "json" not in resp.headers.get("content-type", ""):
+            print(f"  {day}: {label} listing answered {resp.status_code} "
+                  f"({resp.headers.get('content-type', '?')})", flush=True)
             continue
         payload = resp.json()
         items = payload.get("content", payload) if isinstance(payload, dict) else payload
