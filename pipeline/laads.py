@@ -13,7 +13,7 @@ from pathlib import Path
 
 import requests
 
-from common import CACHE, LAADS_BASE, PRODUCT
+from common import ARCHIVES, CACHE
 
 TILE_RE = re.compile(r"\.h(\d{2})v(\d{2})\.")
 
@@ -52,38 +52,57 @@ def session() -> requests.Session:
     return _S
 
 
-def day_dir(day: dt.date) -> str:
-    return f"{LAADS_BASE}/{PRODUCT}/{day.year}/{day.timetuple().tm_yday:03d}"
+def day_dir(base: str, product: str, day: dt.date) -> str:
+    return f"{base}/{product}/{day.year}/{day.timetuple().tm_yday:03d}"
 
 
 def list_day(day: dt.date) -> dict[tuple[int, int], str]:
-    """Map (h, v) -> file name for every tile published for `day`. Empty if not yet available."""
-    url = day_dir(day) + ".json"
-    resp = _get(url)
-    if resp is None:
-        return {}
-    payload = resp.json()
-    items = payload.get("content", payload) if isinstance(payload, dict) else payload
-    out = {}
-    for it in items:
-        name = it.get("name") if isinstance(it, dict) else str(it)
-        if not name or not name.endswith(".h5"):
+    """Map (h, v) -> download URL for every tile of `day`, from the first archive that has it.
+
+    Listings are public, so they are fetched without the token (LAADS answers 401 to a listing
+    request that carries a token it won't accept, which would hide whether data exists).
+    """
+    for label, base, product in ARCHIVES:
+        url = day_dir(base, product, day) + ".json"
+        try:
+            resp = requests.get(url, timeout=60, headers={"User-Agent": "nightlights-pipeline/1.0"})
+        except requests.RequestException as e:
+            print(f"  listing failed for {url}: {e}", flush=True)
             continue
-        m = TILE_RE.search(name)
-        if m:
-            out[(int(m.group(1)), int(m.group(2)))] = name
-    return out
+        if resp.status_code != 200 or "json" not in resp.headers.get("content-type", ""):
+            continue
+        payload = resp.json()
+        items = payload.get("content", payload) if isinstance(payload, dict) else payload
+        out = {}
+        for it in items:
+            name = it.get("name") if isinstance(it, dict) else str(it)
+            if not name or not name.endswith(".h5"):
+                continue
+            m = TILE_RE.search(name)
+            if m:
+                link = (it.get("downloadsLink") if isinstance(it, dict) else None) or f"{day_dir(base, product, day)}/{name}"
+                out[(int(m.group(1)), int(m.group(2)))] = link
+        if out:
+            print(f"  {day}: {len(out)} tiles from the {label} archive", flush=True)
+            return out
+    return {}
 
 
-def download(day: dt.date, name: str) -> Path | None:
+def download(day: dt.date, url: str) -> Path | None:
     """Download one file to the cache (skips if already there). Returns None on 404."""
+    name = url.rsplit("/", 1)[-1]
     dest = CACHE / "raw" / name
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    resp = _get(f"{day_dir(day)}/{name}", stream=True)
+    resp = _get(url, stream=True)
     if resp is None:
         return None
+    if "text/html" in resp.headers.get("content-type", ""):
+        raise SystemExit(
+            f"NASA sent a web page instead of {name}: the account behind EARTHDATA_TOKEN has not "
+            "accepted the LAADS data license yet. Sign in at https://ladsweb.modaps.eosdis.nasa.gov/ "
+            "and download any one file in the browser to accept it.")
     tmp = dest.with_suffix(".part")
     with open(tmp, "wb") as f:
         for chunk in resp.iter_content(1 << 20):

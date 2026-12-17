@@ -52,6 +52,6 @@ def test_week_helpers():
     sys.path.insert(0, str(ROOT / "pipeline"))
     import datetime as dt
     from common import latest_complete_week, same_week_last_year, weeks_between
-    assert latest_complete_week(dt.date(2026, 12, 17)) == "2026-W49"
+    assert latest_complete_week(dt.date(2026, 12, 17)) == "2026-W50"
     assert same_week_last_year("2026-W49") == "2025-W49"
     assert weeks_between("2025-W52", "2026-W02") == ["2025-W52", "2026-W01", "2026-W02"]

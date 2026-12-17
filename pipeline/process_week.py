@@ -36,8 +36,8 @@ class LaadsSource:
     def listing(self, day: dt.date) -> dict[tuple[int, int], str]:
         return self.laads.list_day(day)
 
-    def fetch(self, day: dt.date, name: str) -> Path | None:
-        return self.laads.download(day, name)
+    def fetch(self, day: dt.date, url: str) -> Path | None:
+        return self.laads.download(day, url)
 
     def release(self, path: Path) -> None:
         path.unlink(missing_ok=True)  # keep runner disk small

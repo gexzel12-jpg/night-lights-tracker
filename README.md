@@ -1,7 +1,7 @@
 # Global night lights tracker
 
 A weekly, whole-globe tracker of nighttime light built from NASA's Black Marble satellite product.
-Every Tuesday a GitHub Actions job downloads the previous week's satellite tiles, cleans them,
+Every Tuesday a GitHub Actions job downloads the week that just ended's satellite tiles, cleans them,
 sums the light inside every country's borders and publishes a static website: a world map,
 year-on-year movers, a country table and a trend chart for each country.
 
@@ -102,8 +102,9 @@ The code was built and tested offline. On the first real run, check:
 
 * the LAADS listing format (`<day>.json`) and archive path for Collection 2 (`allData/5200/VNP46A2`);
 * the download volume and runtime per shard (estimated at roughly 10–60 GB a week across all shards);
-* how many days NASA takes to publish a week. The job processes the latest week that ended at least
-  9 days ago; raise `lag_days` in `pipeline/common.py` if weeks come out with fewer than 7 nights.
+* Recent weeks come from NASA's near-real-time archive (VNP46A2_NRT), which keeps only the last ~10
+  days; the standard archive is final but runs about six weeks behind. Re-run the backfill for a
+  week once the standard archive has it to replace the near-real-time numbers.
 
 ## Ideas for next steps
 

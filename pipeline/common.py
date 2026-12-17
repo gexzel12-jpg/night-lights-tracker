@@ -13,10 +13,14 @@ DATA = Path(os.environ.get("NL_DATA", ROOT / "data"))            # weekly countr
 SITE_DATA = Path(os.environ.get("NL_SITE_DATA", ROOT / "site" / "data"))
 
 # NASA Black Marble, VIIRS/NPP daily nighttime lights, Collection 2 (archive set 5200).
-LAADS_BASE = os.environ.get(
-    "NL_LAADS_BASE", "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200"
-)
-PRODUCT = os.environ.get("NL_PRODUCT", "VNP46A2")
+# Archives are tried in order for each day: the standard archive is final but runs ~6 weeks
+# behind; the near-real-time (NRT) archive has the last ~10 days only. Recent weeks therefore
+# come from NRT and can be replaced by the standard product later with the backfill job.
+ARCHIVES = [
+    ("standard", "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200", "VNP46A2"),
+    ("nrt", "https://nrt3.modaps.eosdis.nasa.gov/archive/allData/5200", "VNP46A2_NRT"),
+]
+PRODUCT = "VNP46A2"  # file name prefix shared by both archives
 
 # Black Marble tiles: 10 x 10 degrees, 2400 x 2400 pixels of 15 arc-seconds.
 TILE_PX = 2400
@@ -74,8 +78,8 @@ def week_of(day: dt.date) -> str:
     return f"{y}-W{w:02d}"
 
 
-def latest_complete_week(today: dt.date | None = None, lag_days: int = 9) -> str:
-    """Most recent ISO week whose Sunday is at least `lag_days` old (allows for NASA processing)."""
+def latest_complete_week(today: dt.date | None = None, lag_days: int = 1) -> str:
+    """Most recent ISO week whose Sunday is at least `lag_days` old (NRT data lands within a day)."""
     today = today or dt.date.today()
     cutoff = today - dt.timedelta(days=lag_days)
     last_sunday = cutoff - dt.timedelta(days=cutoff.isoweekday() % 7)
