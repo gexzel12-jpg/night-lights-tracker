@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Global night lights tracker</title>
+<meta name="claude:search" content="A weekly tracker of nighttime light from NASA Black Marble satellite data for every country. Explore a dark world map of city lights, switch to year-on-year change or data quality, open any country for its brightness trend, and see the biggest risers and fallers. Styled like a night-sky dashboard with sodium-amber accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#map">Night lights</a>
+  <nav class="scroll">
+    <a href="#map">Map</a>
+    <a href="#movers">Movers</a>
+    <a href="#countries">Countries</a>
+    <a href="#method">Method</a>
+  </nav>
+</header>
+
+<div id="sample" class="sample" hidden></div>
+
+<main>
+  <section id="home" class="view">
+    <div class="hero wrap">
+      <h1 id="headline">Loading this week's satellite readings…</h1>
+      <p id="dek" class="dek"></p>
+      <div id="figures" class="figures"></div>
+    </div>
+
+    <div class="mapband" id="map">
+      <div class="wrap maptools">
+        <div class="seg" role="tablist" aria-label="Map layer">
+          <button data-mode="lights" aria-pressed="true">Lights</button>
+          <button data-mode="yoy" aria-pressed="false">Change vs last year</button>
+          <button data-mode="quality" aria-pressed="false">Data quality</button>
+        </div>
+        <div id="legend" class="legend"></div>
+      </div>
+      <div class="mapwrap"><svg id="worldmap" role="img" aria-label="World map of night lights"></svg>
+        <div id="tip" class="tip" hidden></div>
+        <div class="zoomhint">Scroll or pinch to zoom, click a country for its trend</div>
+      </div>
+    </div>
+
+    <section class="wrap band" id="movers">
+      <h2 id="movers-title">Biggest movers against the same weeks last year</h2>
+      <p class="note">4-week rolling brightness compared with the same 4 weeks a year earlier. Only countries over 5,000 km², with usable coverage and some measurable light, are ranked.</p>
+      <div class="movers">
+        <div><h3>Brighter</h3><div id="risers" class="bars"></div></div>
+        <div><h3>Dimmer</h3><div id="fallers" class="bars"></div></div>
+      </div>
+    </section>
+
+    <section class="wrap band" id="countries">
+      <div class="tablehead">
+        <h2>Every country, this week</h2>
+        <input id="search" type="search" placeholder="Find a country" aria-label="Find a country" autocomplete="off">
+      </div>
+      <div class="scroll">
+        <table id="table">
+          <thead><tr>
+            <th data-k="name">Country</th>
+            <th data-k="trend" class="num">Brightness</th>
+            <th data-k="yoy" class="num">vs last year</th>
+            <th data-k="coverage" class="num">Coverage</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">Brightness is the 4-week rolling average radiance in nW/cm²/sr over the land seen on clear nights. Coverage is the share of land seen at least once this week.</p>
+    </section>
+
+    <section class="wrap band" id="method">
+      <h2>How the numbers are made, and where they fall short</h2>
+      <div class="method">
+        <div>
+          <h3>Source</h3>
+          <p>NASA's Black Marble product (VNP46A2, Collection 2) maps light from the VIIRS instrument on the Suomi NPP satellite every night at about 500 m resolution. It is already corrected for moonlight and for the angle the satellite views each spot from.</p>
+          <h3>Weekly pipeline</h3>
+          <p>Each week a scheduled job downloads every land tile for the seven nights, keeps only pixels flagged high quality, confidently cloud-free and snow-free, and averages each pixel over the clear nights. Those pixels are then summed inside Natural Earth country borders, weighting by true pixel area.</p>
+        </div>
+        <div>
+          <h3>Reading the figures</h3>
+          <p>One week is noisy, so the headline number is a 4-week rolling average that skips weeks where less than 40% of a country was seen. Change is measured against the same four weeks a year earlier, which cancels most of the seasonal swing.</p>
+          <h3>Known limits</h3>
+          <ul>
+            <li>Cloudy seasons leave tropical countries with thin coverage for weeks at a time.</li>
+            <li>Above about 55° latitude, summer nights are too bright to measure at all.</li>
+            <li>Snow is removed, but slushy or partial snow cover can still lift readings.</li>
+            <li>Lights track electrification and activity together. A brighter country is not automatically a richer one.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="country" class="view" hidden>
+    <div class="wrap band">
+      <a href="#map" class="back">Back to the map</a>
+      <h1 id="c-name"></h1>
+      <p id="c-dek" class="dek"></p>
+      <div id="c-figs" class="figures"></div>
+      <div class="chartcard">
+        <div class="chartkey"><span class="k now"></span>4-week trend <span class="k last"></span>Same weeks a year earlier <span class="k dot"></span>Single weeks</div>
+        <svg id="chart" role="img" aria-label="Brightness over time"></svg>
+        <div id="qstrip" class="qstrip" aria-label="Weekly data quality"></div>
+        <div class="chartkey small"><span class="q g"></span>Good coverage <span class="q f"></span>Fair <span class="q l"></span>Low <span class="q n"></span>None</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p id="stamp"></p>
+  <p>Data: NASA Black Marble VNP46A2 via LAADS DAAC. Borders: Natural Earth. Built with an open, weekly pipeline.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

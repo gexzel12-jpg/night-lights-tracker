@@ -1,0 +1,99 @@
+"""List and download Black Marble files from NASA LAADS DAAC.
+
+Needs an Earthdata Login token in the EARTHDATA_TOKEN environment variable
+(create one at https://urs.earthdata.nasa.gov/ under "Generate Token").
+"""
+from __future__ import annotations
+
+import datetime as dt
+import os
+import re
+import time
+from pathlib import Path
+
+import requests
+
+from common import CACHE, LAADS_BASE, PRODUCT
+
+TILE_RE = re.compile(r"\.h(\d{2})v(\d{2})\.")
+
+
+def _session() -> requests.Session:
+    s = requests.Session()
+    token = os.environ.get("EARTHDATA_TOKEN")
+    if not token:
+        raise SystemExit("EARTHDATA_TOKEN is not set. Add it as a GitHub Actions secret.")
+    s.headers["Authorization"] = f"Bearer {token}"
+    s.headers["User-Agent"] = "nightlights-pipeline/1.0"
+    return s
+
+
+_S: requests.Session | None = None
+
+
+def session() -> requests.Session:
+    global _S
+    if _S is None:
+        _S = _session()
+    return _S
+
+
+def day_dir(day: dt.date) -> str:
+    return f"{LAADS_BASE}/{PRODUCT}/{day.year}/{day.timetuple().tm_yday:03d}"
+
+
+def list_day(day: dt.date) -> dict[tuple[int, int], str]:
+    """Map (h, v) -> file name for every tile published for `day`. Empty if not yet available."""
+    url = day_dir(day) + ".json"
+    resp = _get(url)
+    if resp is None:
+        return {}
+    payload = resp.json()
+    items = payload.get("content", payload) if isinstance(payload, dict) else payload
+    out = {}
+    for it in items:
+        name = it.get("name") if isinstance(it, dict) else str(it)
+        if not name or not name.endswith(".h5"):
+            continue
+        m = TILE_RE.search(name)
+        if m:
+            out[(int(m.group(1)), int(m.group(2)))] = name
+    return out
+
+
+def download(day: dt.date, name: str) -> Path | None:
+    """Download one file to the cache (skips if already there). Returns None on 404."""
+    dest = CACHE / "raw" / name
+    if dest.exists() and dest.stat().st_size > 0:
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    resp = _get(f"{day_dir(day)}/{name}", stream=True)
+    if resp is None:
+        return None
+    tmp = dest.with_suffix(".part")
+    with open(tmp, "wb") as f:
+        for chunk in resp.iter_content(1 << 20):
+            f.write(chunk)
+    tmp.rename(dest)
+    return dest
+
+
+def _get(url: str, stream: bool = False, tries: int = 5):
+    for attempt in range(tries):
+        try:
+            resp = session().get(url, stream=stream, timeout=120)
+            if resp.status_code == 404:
+                return None
+            if resp.status_code in (401, 403):
+                raise SystemExit(f"LAADS refused the token ({resp.status_code}). Check EARTHDATA_TOKEN.")
+            resp.raise_for_status()
+            # LAADS sends an HTML login page instead of a 401 when the token is wrong.
+            if not stream and "text/html" in resp.headers.get("content-type", ""):
+                raise SystemExit("LAADS returned a login page. Check EARTHDATA_TOKEN.")
+            return resp
+        except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as e:
+            if attempt == tries - 1:
+                raise
+            wait = 2 ** attempt * 5
+            print(f"  retry {attempt + 1} for {url} in {wait}s ({e})", flush=True)
+            time.sleep(wait)

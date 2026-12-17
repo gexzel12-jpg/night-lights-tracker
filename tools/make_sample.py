@@ -1,0 +1,115 @@
+"""Fill site/data with SAMPLE data so the site can be previewed before the first real run.
+
+Brightness levels come from Natural Earth city populations, trends and cloud cover are random.
+Nothing here is a measurement. The real pipeline overwrites site/data on its first run.
+
+  python tools/make_sample.py
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+TMP = Path(tempfile.mkdtemp(prefix="nl-sample-"))
+os.environ["NL_DATA"] = str(TMP)
+sys.path.insert(0, str(ROOT / "pipeline"))
+from common import DATA, SITE_DATA, iso_week_days, latest_complete_week, weeks_between, write_json  # noqa: E402
+from merge_week import save_preview  # noqa: E402
+from zones import countries  # noqa: E402
+import build_site  # noqa: E402
+
+PLACES_URL = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
+              "ne_10m_populated_places_simple.geojson")
+PLACES = ROOT / "boundaries" / "ne_10m_populated_places_simple.geojson"
+NOTE = ("Sample data: brightness levels are estimated from city populations and the weekly changes "
+        "are random. Real NASA Black Marble figures replace these after the first pipeline run.")
+
+
+def ring_area_km2(ring) -> float:
+    a = 0.0
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        a += math.radians(x2 - x1) * (2 + math.sin(math.radians(y1)) + math.sin(math.radians(y2)))
+    return abs(a) * 6371.0 ** 2 / 2
+
+
+def geom_area(g) -> float:
+    polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+    return sum(ring_area_km2(p[0]) - sum(ring_area_km2(h) for h in p[1:]) for p in polys)
+
+
+def main():
+    if not PLACES.exists():
+        urllib.request.urlretrieve(PLACES_URL, PLACES)
+    places = [f["properties"] for f in json.loads(PLACES.read_text())["features"]]
+    urban = {}
+    for p in places:
+        urban[p["adm0_a3"]] = urban.get(p["adm0_a3"], 0) + (p["pop_max"] or 0)
+
+    rng = np.random.default_rng(7)
+    end = latest_complete_week()
+    start = iso_week_days(end)[0].replace(year=iso_week_days(end)[0].year - 2)
+    weeks = weeks_between(f"{start.isocalendar()[0]}-W{start.isocalendar()[1]:02d}", end)
+
+    profile = {}
+    for c in countries():
+        land = geom_area(c["geom"])
+        if land < 1:
+            continue
+        lat = (c["bbox"][1] + c["bbox"][3]) / 2
+        dens = urban.get(c["code"], 0) / land
+        base = float(np.clip(0.05 + 0.6 * dens ** 0.55, 0.04, 40))
+        growth = rng.normal(0.02, 0.05)
+        cloudiness = 0.35 + 0.3 * math.exp(-(lat / 15) ** 2) + rng.uniform(-0.1, 0.1)
+        profile[c["code"]] = (land, lat, base, growth, cloudiness)
+
+    for k, wk in enumerate(weeks):
+        monday = iso_week_days(wk)[0]
+        season = math.sin(2 * math.pi * (monday.timetuple().tm_yday - 80) / 365)  # +1 mid-June
+        rows = {}
+        for code, (land, lat, base, growth, cloudiness) in profile.items():
+            dark_hours = 1.0 - max(0.0, season * np.sign(lat)) * max(0.0, (abs(lat) - 50) / 15)  # white nights
+            cov = float(np.clip((1 - cloudiness + rng.normal(0, 0.15)) * np.clip(dark_hours, 0, 1), 0, 1))
+            if land < 2000:
+                cov = float(np.clip(cov + rng.normal(0, 0.2), 0, 1))
+            b = base * (1 + growth) ** ((k - len(weeks)) / 52) * (1 + 0.04 * season * np.sign(lat))
+            b *= 1 + rng.normal(0, 0.03 + 0.05 * (1 - cov))
+            obs = land * cov
+            possible = land * 7
+            rows[code] = [round(land, 1), round(obs, 1), round(b * obs, 1), round(possible * cov * 0.45, 1), possible]
+        write_json(DATA / "weeks" / f"{wk}.json", {
+            "week": wk, "start": iso_week_days(wk)[0].isoformat(), "end": iso_week_days(wk)[-1].isoformat(),
+            "days_available": 7, "tiles_total": 318, "tiles_done": 318,
+            "fields": ["land_km2", "obs_km2", "light", "clear_km2_nights", "possible_km2_nights"],
+            "countries": rows,
+        })
+
+    build_site.build(sample_note=NOTE)
+
+    # Global preview image: city lights splatted on the 1/12-degree grid.
+    W, H = 4320, 2160
+    grid = np.zeros((H, W), np.float32)
+    for p in places:
+        pop = p["pop_max"] or 0
+        if pop < 20000:
+            continue
+        x, y = (p["longitude"] + 180) * 12, (90 - p["latitude"]) * 12
+        sig = 0.5 + 0.9 * math.sqrt(pop / 1e6)
+        amp = min(60.0, 4 + pop / 4e4)
+        rad = int(4 * sig) + 1
+        x0, x1, y0, y1 = max(0, int(x) - rad), min(W, int(x) + rad + 1), max(0, int(y) - rad), min(H, int(y) + rad + 1)
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        grid[y0:y1, x0:x1] += amp * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sig * sig))
+    save_preview(grid, SITE_DATA / "lights.png")
+    print(f"sample site data written to {SITE_DATA}")
+
+
+if __name__ == "__main__":
+    main()

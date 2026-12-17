@@ -1,0 +1,95 @@
+name: Weekly night lights update
+
+on:
+  schedule:
+    - cron: "0 6 * * 2"   # Tuesdays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "ISO week to process, e.g. 2026-W49 (blank = latest complete week)"
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: nightlights
+  cancel-in-progress: false
+
+env:
+  SHARDS: 8
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      week: ${{ steps.w.outputs.week }}
+      skip: ${{ steps.w.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: w
+        run: |
+          WEEK="${{ github.event.inputs.week }}"
+          if [ -z "$WEEK" ]; then
+            WEEK=$(python3 -c "import sys; sys.path.insert(0,'pipeline'); from common import latest_complete_week; print(latest_complete_week())")
+          fi
+          echo "week=$WEEK" >> "$GITHUB_OUTPUT"
+          if [ -f "data/weeks/$WEEK.json" ] && [ -z "${{ github.event.inputs.week }}" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Processing $WEEK"
+
+  process:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: .cache/zones
+          key: zones-ne10m-v1-${{ matrix.shard }}
+      - name: Process shard
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+        run: python pipeline/process_week.py --week ${{ needs.plan.outputs.week }} --shard ${{ matrix.shard }}/$SHARDS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: .cache/partial/${{ needs.plan.outputs.week }}/
+          retention-days: 7
+
+  publish:
+    needs: [plan, process]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: .cache/partial/${{ needs.plan.outputs.week }}/
+          merge-multiple: true
+      - run: python pipeline/merge_week.py --week ${{ needs.plan.outputs.week }}
+      - run: python pipeline/build_site.py
+      - name: Commit data
+        run: |
+          git config user.name "night-lights-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data site/data
+          git commit -m "Night lights data for ${{ needs.plan.outputs.week }}" || echo "No changes"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4
