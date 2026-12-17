@@ -9,7 +9,7 @@ const weekLabel = (s) => `${fmtDate(s.start)} to ${fmtDate(s.end)}, ${s.end.slic
 
 let S, H, world, byCode = {}, mode = "lights", sortK = "trend", sortAsc = false;
 
-const yoyColor = d3.scaleDiverging([-0.2, 0, 0.2], t => d3.interpolateRgbBasis(["#8ea7ff", "#1b1b20", "#f0a13a"])(t)).clamp(true);
+const yoyColor = d3.scaleDiverging([-0.2, 0, 0.2], t => d3.interpolateRgbBasis(["#f0524a", "#1b1b20", "#26c06a"])(t)).clamp(true);
 const qColor = {good: "#d8d1c2", fair: "#8a857a", low: "#4a4740", none: "#1d1d22"};
 const qWord = {good: "most of it", fair: "about half", low: "little", none: "none"};
 
@@ -86,7 +86,7 @@ function paint() {
   img.attr("opacity", mode === "lights" ? 1 : mode === "yoy" ? 0.55 : 0.25);
   const L = $("legend");
   if (mode === "lights") L.innerHTML = `<span>Dark</span><span class="ramp" style="background:linear-gradient(90deg,#16161a,#6e4512,#f0a13a,#fff1d2)"></span><span>Bright city core</span>`;
-  else if (mode === "yoy") L.innerHTML = `<span>−20%</span><span class="ramp" style="background:linear-gradient(90deg,#8ea7ff,#1b1b20,#f0a13a)"></span><span>+20%</span>`;
+  else if (mode === "yoy") L.innerHTML = `<span>−20%</span><span class="ramp" style="background:linear-gradient(90deg,#f0524a,#1b1b20,#26c06a)"></span><span>+20%</span>`;
   else L.innerHTML = Object.entries(qColor).map(([k, v]) => `<span><span class="sw" style="background:${v}"></span> ${qWord[k]}</span>`).join("");
 }
 
@@ -120,8 +120,8 @@ function movers() {
     const c = byCode[k];
     return `<li><a href="#c-${esc(k.toLowerCase())}"><span class="name">${esc(c.name)}</span>${spark(k, col)}<span class="val ${sign(c.yoy)}">${pct(c.yoy)}</span></a></li>`;
   };
-  $("risers").innerHTML = S.risers.map(k => row(k, "#f0a13a")).join("");
-  $("fallers").innerHTML = S.fallers.map(k => row(k, "#8ea7ff")).join("");
+  $("risers").innerHTML = S.risers.map(k => row(k, "#26c06a")).join("");
+  $("fallers").innerHTML = S.fallers.map(k => row(k, "#f0524a")).join("");
 }
 
 /* ---------- table ---------- */

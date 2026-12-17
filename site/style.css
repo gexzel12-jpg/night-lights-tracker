@@ -1,7 +1,7 @@
 :root{
   color-scheme:dark;
   --bg:#0b0b0d;--ink:#ebe5d8;--mute:#9c968a;--rule:#2a2925;
-  --sodium:#f0a13a;--cool:#8ea7ff;--map:#060607;--land:#16161a;
+  --sodium:#f0a13a;--cool:#8ea7ff;--gain:#26c06a;--loss:#f0524a;--map:#060607;--land:#16161a;
 }
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:20px}
@@ -26,7 +26,7 @@ a{color:var(--ink);text-decoration-color:var(--sodium);text-underline-offset:3px
 .dateline{font-size:14px;color:var(--mute);margin:0 0 12px}
 .dateline b{color:var(--ink);font-weight:500}
 .dek{font-size:18px;color:#cfc8ba;max-width:62ch;margin:14px 0 0}
-.up{color:var(--sodium)}.down{color:var(--cool)}
+.up{color:var(--gain)}.down{color:var(--loss)}
 
 .mapband{margin:0;background:var(--map);border-block:1px solid var(--rule)}
 .maptools{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding-top:10px;padding-bottom:6px}
@@ -68,7 +68,7 @@ td{padding:8px;border-bottom:1px solid var(--rule)}
 td a{text-decoration:none}
 td a:hover{text-decoration:underline;text-decoration-color:var(--sodium)}
 .num{text-align:right}
-.pos{color:var(--sodium)}.neg{color:var(--cool)}.dim{color:var(--mute)}
+.pos{color:var(--gain)}.neg{color:var(--loss)}.dim{color:var(--mute)}
 .qd{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:7px;vertical-align:1px}
 
 .method{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:0 48px}
