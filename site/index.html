@@ -16,6 +16,7 @@
   <nav>
     <a href="#map">World</a>
     <a href="#industry">Industry</a>
+    <a href="#trends">Trends</a>
     <a href="#gdp">Lights vs GDP</a>
     <a href="#movers">Movers</a>
     <a href="#countries">All countries</a>
@@ -124,6 +125,42 @@
         <p>Each site is a circle around a fixed point, so the number moves with everything lit inside it: cranes and terminals, night shifts, gas flares, new estates being built next door. Changes in light are a hint about activity, not a measure of output.</p>
         <p>Ports sit half in the sea, so only land inside the circle is counted. Oil and gas basins use wide circles because the wells and flares are spread out. A sudden drop can be a shutdown, but it can also be a switch to LED lighting, which the sensor sees less of.</p>
       </div>
+    </div>
+  </section>
+
+  <section id="trends" class="view" hidden>
+    <div class="hero wrap">
+      <p class="dateline">Trends</p>
+      <h1>Four ways to read the same year</h1>
+      <p class="dek">Each chart answers a different question: when did a change start, what shape is each trend, how far has a country moved, and is a whole region moving together?</p>
+      <nav class="jump"><a href="#stripes">Stripes</a><a href="#multiples">Small multiples</a><a href="#dumbbell">This year vs last</a><a href="#swarm">Continents</a></nav>
+    </div>
+    <div class="wrap">
+  <section class="tsec" id="stripes">
+    <h2>Stripes: every week of change at a glance</h2>
+    <div class="pros"><p><b>Best for</b> spotting when a change started, and whether it lasted or was a blip. Works like the climate "warming stripes".</p><p><b>Trade-off</b> only fits 30 to 40 countries before rows get too thin to read.</p></div>
+    <div class="ctl" id="st-ctl"></div>
+    <div class="scroll"><svg id="st"></svg></div>
+  </section>
+
+  <section class="tsec" id="multiples">
+    <h2>Small multiples: one trend line per country</h2>
+    <div class="pros"><p><b>Best for</b> comparing the shape of many countries' trends at once, each on its own scale so small countries aren't flattened.</p><p><b>Trade-off</b> separate scales mean you can't compare levels between boxes, only direction.</p></div>
+    <div class="grid" id="mm"></div>
+  </section>
+
+  <section class="tsec" id="dumbbell">
+    <h2>This year vs last: the biggest gaps</h2>
+    <div class="pros"><p><b>Best for</b> showing both the level and the change in one row: where a country was, and where it is now.</p><p><b>Trade-off</b> only the latest four weeks, no history.</p></div>
+    <svg id="db"></svg>
+  </section>
+
+  <section class="tsec" id="swarm">
+    <h2>Continents: is a change local or everywhere?</h2>
+    <div class="pros"><p><b>Best for</b> seeing whether a whole region is moving together, and which countries break from their neighbours. Bigger dots are bigger populations.</p><p><b>Trade-off</b> names only appear on hover, so it's a starting point rather than a lookup.</p></div>
+    <svg id="sw"></svg>
+  </section>
+
     </div>
   </section>
 

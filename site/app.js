@@ -373,6 +373,99 @@ function scatter() {
 const scatterObserver = new ResizeObserver(() => scatter());
 scatterObserver.observe($("scatter"));
 
+/* ---------- trends: stripes, small multiples, dumbbell, continents ---------- */
+let tRegion = "World";
+const tCol = v => d3.scaleDiverging([-0.15, 0, 0.15], t => d3.interpolateRgbBasis([cv("--loss"), "#1b1b20", cv("--gain")])(t)).clamp(true)(v);
+const tYoyAt = (code, i) => { const t = H.series[code]?.t; if (!t || i < 52) return null; const a = t[i], b = t[i - 52]; return a && b ? a / b - 1 : null; };
+const tOk = c => c.quality !== "low" && c.quality !== "none" && c.land_km2 >= 5000 && (c.trend || 0) >= 0.3;
+
+function tStripes() {
+  const regions = ["World", "Europe", "Asia", "Africa", "North America", "South America"];
+  $("st-ctl").innerHTML = regions.map(r => `<button aria-pressed="${r === tRegion}" data-r="${r}">${r}</button>`).join("");
+  $("st-ctl").querySelectorAll("button").forEach(b => b.onclick = () => { tRegion = b.dataset.r; tStripes(); });
+  const rows = S.countries.filter(c => tOk(c) && (tRegion === "World" || c.continent === tRegion))
+    .sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 36);
+  const n = H.weeks.length, cols = d3.range(Math.max(52, n - 52), n);
+  const el = $("st"), W = Math.max(el.parentNode.clientWidth, 640), lab = 150, rh = 16, top = 22;
+  const cw = (W - lab - 10) / cols.length, Ht = top + rows.length * rh + 4;
+  const svg = d3.select(el).attr("viewBox", `0 0 ${W} ${Ht}`).style("height", Ht + "px").style("min-width", "640px");
+  svg.selectAll("*").remove();
+  const months = cols.filter((c, k) => k === 0 || new Date(H.weeks[c].slice(0, 4), 0, 1 + (+H.weeks[c].split("W")[1] - 1) * 7).getMonth() !== new Date(H.weeks[c - 1].slice(0, 4), 0, 1 + (+H.weeks[c - 1].split("W")[1] - 1) * 7).getMonth());
+  svg.append("g").selectAll("text").data(months.filter((_, k) => k % 2 === 0)).join("text")
+    .attr("x", c => lab + (c - cols[0]) * cw).attr("y", 14).attr("fill", "#9c968a").attr("font-size", 11)
+    .text(c => new Date(H.weeks[c].slice(0, 4), 0, 1 + (+H.weeks[c].split("W")[1] - 1) * 7).toLocaleDateString(undefined, {month: "short", year: "2-digit"}));
+  const g = svg.append("g").selectAll("g").data(rows).join("g").attr("transform", (d, k) => `translate(0,${top + k * rh})`);
+  g.append("text").attr("x", lab - 8).attr("y", rh - 4).attr("text-anchor", "end").attr("fill", "#ebe5d8").attr("font-size", 12).text(d => d.name.length > 22 ? d.name.slice(0, 21) + "…" : d.name);
+  g.selectAll("rect").data(d => cols.map(c => ({d, c, v: tYoyAt(d.code, c)}))).join("rect")
+    .attr("x", e => lab + (e.c - cols[0]) * cw).attr("y", 1).attr("width", cw + 0.4).attr("height", rh - 2)
+    .attr("fill", e => e.v == null ? "#141417" : tCol(e.v))
+    .append("title").text(e => `${e.d.name}, ${H.weeks[e.c]}: ${pct(e.v)} on a year earlier`);
+}
+
+function tMultiples() {
+  const rows = S.countries.filter(tOk).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+  $("mm").innerHTML = rows.map(c => `<div class="mini"><div><span>${esc(c.name)}</span><span class="${c.yoy >= 0 ? "pos" : "neg"}">${pct(c.yoy)}</span></div><svg data-c="${esc(c.code)}" viewBox="0 0 170 54" preserveAspectRatio="none"></svg></div>`).join("");
+  $("mm").querySelectorAll("svg").forEach(el => {
+    const t = H.series[el.dataset.c].t, n = t.length, last = t.slice(-52), prev = t.slice(-104, -52);
+    const vals = [...last, ...prev].filter(v => v != null);
+    const x = d3.scaleLinear([0, 51], [1, 169]), y = d3.scaleLinear(d3.extent(vals), [50, 4]);
+    const line = d3.line().defined(v => v != null).x((v, i) => x(i)).y(v => y(v));
+    const c = S.countries.find(k => k.code === el.dataset.c);
+    el.innerHTML = `<path d="${line(prev)}" fill="none" stroke="#6f6b62" stroke-width="1.2" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/><path d="${line(last)}" fill="none" stroke="${c.yoy >= 0 ? cv("--gain") : cv("--loss")}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`;
+  });
+}
+
+function tDumbbell() {
+  const rows = S.countries.filter(c => tOk(c) && c.yoy != null && c.trend_last_year).sort((a, b) => Math.abs(b.yoy) - Math.abs(a.yoy)).slice(0, 20).sort((a, b) => b.yoy - a.yoy);
+  const el = $("db"), W = el.clientWidth || 900, lab = Math.min(170, W * 0.3), rh = 28, top = 26, Ht = top + rows.length * rh + 10;
+  const svg = d3.select(el).attr("viewBox", `0 0 ${W} ${Ht}`).style("height", Ht + "px");
+  svg.selectAll("*").remove();
+  const vals = rows.flatMap(c => [c.trend, c.trend_last_year]);
+  const x = d3.scaleLog(d3.extent(vals), [lab + 10, W - 70]).nice();
+  svg.append("g").attr("transform", `translate(0,${top - 8})`).attr("color", "#7a756b").attr("font-size", 11)
+    .call(d3.axisTop(x).ticks(5, "~g").tickSize(-(rows.length * rh))).call(g => g.select(".domain").remove()).call(g => g.selectAll(".tick line").attr("stroke", "#222"));
+  const g = svg.append("g").selectAll("g").data(rows).join("g").attr("transform", (d, k) => `translate(0,${top + k * rh + rh / 2})`);
+  g.append("text").attr("x", lab).attr("y", 4).attr("text-anchor", "end").attr("fill", "#ebe5d8").attr("font-size", 13).text(d => d.name);
+  g.append("line").attr("x1", d => x(d.trend_last_year)).attr("x2", d => x(d.trend)).attr("stroke", d => d.yoy >= 0 ? cv("--gain") : cv("--loss")).attr("stroke-width", 3).attr("stroke-opacity", .6);
+  g.append("circle").attr("cx", d => x(d.trend_last_year)).attr("r", 4.5).attr("fill", "#6f6b62");
+  g.append("circle").attr("cx", d => x(d.trend)).attr("r", 5.5).attr("fill", d => d.yoy >= 0 ? cv("--gain") : cv("--loss"));
+  g.append("text").attr("x", W - 4).attr("y", 4).attr("text-anchor", "end").attr("font-size", 13).attr("font-weight", 500).attr("fill", d => d.yoy >= 0 ? cv("--gain") : cv("--loss")).text(d => pct(d.yoy));
+  svg.append("text").attr("x", lab + 10).attr("y", 10).attr("fill", "#9c968a").attr("font-size", 11).text("Brightness, nW/cm²/sr (log scale). Grey dot: a year ago. Coloured dot: now.");
+}
+
+function tSwarm() {
+  const conts = ["Europe", "Asia", "Africa", "North America", "South America", "Oceania"];
+  const rows = S.countries.filter(c => tOk(c) && c.yoy != null && conts.includes(c.continent));
+  const el = $("sw"), W = el.clientWidth || 900, lab = 120, bh = 78, top = 24, Ht = top + conts.length * bh + 10;
+  const svg = d3.select(el).attr("viewBox", `0 0 ${W} ${Ht}`).style("height", Ht + "px");
+  svg.selectAll("*").remove();
+  const x = d3.scaleLinear([-0.2, 0.2], [lab, W - 14]).clamp(true);
+  const r = d => 2.5 + Math.sqrt(d.pop || 0) / 4500;
+  svg.append("g").attr("transform", `translate(0,${top - 6})`).attr("color", "#7a756b").attr("font-size", 11)
+    .call(d3.axisTop(x).ticks(8).tickFormat(d3.format("+.0%")).tickSize(-(conts.length * bh))).call(g => g.select(".domain").remove()).call(g => g.selectAll(".tick line").attr("stroke", "#222"));
+  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", top).attr("y2", Ht - 10).attr("stroke", "#4a4840");
+  conts.forEach((ct, k) => {
+    const cy = top + k * bh + bh / 2;
+    svg.append("text").attr("x", 0).attr("y", cy + 4).attr("fill", "#ebe5d8").attr("font-size", 13).text(ct);
+    const nodes = rows.filter(d => d.continent === ct).map(d => ({...d, x: x(d.yoy), y: cy}));
+    const sim = d3.forceSimulation(nodes).force("x", d3.forceX(d => x(d.yoy)).strength(1)).force("y", d3.forceY(cy).strength(.08))
+      .force("c", d3.forceCollide(d => r(d) + 0.8)).stop();
+    for (let i = 0; i < 160; i++) sim.tick();
+    nodes.forEach(d => d.y = Math.max(cy - bh / 2 + 4, Math.min(cy + bh / 2 - 4, d.y)));
+    svg.append("g").selectAll("circle").data(nodes).join("circle").attr("cx", d => d.x).attr("cy", d => d.y).attr("r", r)
+      .attr("fill", d => d.yoy >= 0 ? cv("--gain") : cv("--loss")).attr("fill-opacity", .7).attr("stroke", "#0b0b0d").attr("stroke-width", .6)
+      .append("title").text(d => `${d.name}: ${pct(d.yoy)}`);
+  });
+}
+
+function trends() {
+  if ($("trends").hidden || !S) return;
+  tStripes(); tMultiples(); tDumbbell(); tSwarm();
+}
+let trendTimer;
+const trendsObserver = new ResizeObserver(() => { clearTimeout(trendTimer); trendTimer = setTimeout(trends, 120); });
+trendsObserver.observe($("trends"));
+
 /* ---------- style lab ---------- */
 const HEAD_FONTS = ["Newsreader", "Fraunces", "Playfair Display", "DM Serif Display", "Libre Caslon Text", "Source Serif 4", "Space Grotesk", "Archivo", "Inter Tight", "Syne", "Bebas Neue"];
 const BODY_FONTS = ["IBM Plex Sans", "Inter", "Source Sans 3", "Work Sans", "Public Sans", "Karla", "Lato", "Atkinson Hyperlegible", "IBM Plex Mono", "JetBrains Mono"];
@@ -408,7 +501,7 @@ function applyStyle(redraw = true) {
   document.body.style.background = style.bg;
   try { localStorage.setItem("nl-style", JSON.stringify(style)); } catch (e) {}
   if (redraw && S) {
-    paint(); movers(); table(); industry(); chart(); scatter();
+    paint(); movers(); table(); industry(); chart(); scatter(); trends();
     paintSites();
   }
 }
@@ -451,11 +544,15 @@ applyStyle(false);
 /* ---------- routing ---------- */
 function route() {
   const hsh = location.hash.slice(1);
-  const view = hsh.startsWith("c-") || hsh.startsWith("s-") ? "country" : hsh === "industry" || hsh === "gdp" ? hsh : "home";
-  for (const v of ["home", "industry", "gdp", "country"]) $(v).hidden = v !== view;
+  const inView = hsh && !hsh.includes("/") ? document.getElementById(hsh)?.closest(".view")?.id : null;
+  const view = hsh.startsWith("c-") || hsh.startsWith("s-") ? "country"
+    : ["industry", "gdp", "trends"].includes(hsh) ? hsh
+    : ["industry", "gdp", "trends"].includes(inView) ? inView : "home";
+  for (const v of ["home", "industry", "trends", "gdp", "country"]) $(v).hidden = v !== view;
   document.querySelectorAll(".top nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + view));
   if (view === "country") { country(hsh.startsWith("s-") ? hsh.slice(2) : hsh.slice(2).toUpperCase(), hsh.startsWith("s-")); requestAnimationFrame(() => scrollTo(0, 0)); }
   else if (view === "industry") { current = null; requestAnimationFrame(() => scrollTo(0, 0)); siteMap(); }
+  else if (view === "trends") { current = null; trends(); requestAnimationFrame(() => hsh === "trends" ? scrollTo(0, 0) : document.getElementById(hsh)?.scrollIntoView()); }
   else if (view === "gdp") { current = null; requestAnimationFrame(() => scrollTo(0, 0)); gdpView(); }
   else { current = null; if (hsh) document.getElementById(hsh)?.scrollIntoView(); }
 }
