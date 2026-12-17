@@ -43,6 +43,10 @@ def merge(week: str, partial: Path) -> dict:
                 h, v = int(key[9:11]), int(key[12:14])
                 preview[v * PX:(v + 1) * PX, h * PX:(h + 1) * PX] = z[key].astype(np.float32)
 
+    if tiles_done == 0:
+        raise SystemExit(f"{week}: NASA had no tiles for this week yet (0/7 days found), so nothing "
+                         "was published. The site keeps its previous data.")
+
     rows = {}
     for i, c in enumerate(countries(), 1):
         if acc["land_km2"][i] <= 0:
