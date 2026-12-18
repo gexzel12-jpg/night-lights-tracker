@@ -53,3 +53,18 @@ for back in range(1, 15):
                       "redirects:", [(x.status_code, x.url.split('?')[0]) for x in f.history])
                 f.close()
             break
+
+# Exactly as LAADS documents it: curl -L -b session -H 'Authorization: Bearer ...'
+import subprocess
+if tok:
+    url = base + "/" + "VNP46A2.A2026306.h00v01.002.2026315144041.h5"
+    for label, extra in [("curl token", ["-H", f"Authorization: Bearer {tok}"]), ("curl no token", [])]:
+        p = subprocess.run(["curl", "-sS", "-L", "-b", "/tmp/cj", "-c", "/tmp/cj", "-o", "/tmp/f.h5",
+                            "-w", "%{http_code} %{content_type} %{size_download} %{num_redirects} %{url_effective}",
+                            "-A", "nightlights-pipeline/1.0", *extra, url], capture_output=True, text=True)
+        print(label, p.stdout.split("?")[0], p.stderr[:200])
+        subprocess.run(["rm", "-f", "/tmp/cj", "/tmp/f.h5"])
+    # first hop only, to see what LAADS says before any redirect
+    r = requests.get(url, headers={**UA, **AUTH}, allow_redirects=False, timeout=60)
+    print("first hop with token:", r.status_code, "Location:", (r.headers.get("location") or "")[:120],
+          "| cookies set:", list(r.cookies.keys()), "| www-authenticate:", r.headers.get("www-authenticate"))
