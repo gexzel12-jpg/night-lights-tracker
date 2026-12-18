@@ -178,3 +178,8 @@ td a:hover{text-decoration:underline;text-decoration-color:var(--sodium)}
 .case-open{font-weight:500}
 .case-note{border-top:1px solid var(--rule);padding-top:16px;margin-top:0}
 @media (max-width:720px){.case-vs,.case-foot{grid-template-columns:1fr}.case-vs .lit{margin-top:16px}}
+@media (max-width:720px){
+  .top nav{width:100%;overflow-x:auto;gap:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .top nav::-webkit-scrollbar{display:none}
+  .top nav a{white-space:nowrap;flex:none}
+}
