@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def _session() -> requests.Session:
         raise SystemExit("EARTHDATA_TOKEN is not set. Add it as a GitHub Actions secret.")
     if token.count(".") != 2:
         print("Warning: EARTHDATA_TOKEN does not look like an Earthdata token (expected three parts "
-              "separated by dots). It may have been copied incompletely.", flush=True)
+              "separated by dots). It may have been copied incompletely.", file=sys.stderr, flush=True)
     s.headers["Authorization"] = f"Bearer {token}"
     s.headers["User-Agent"] = "nightlights-pipeline/1.0"
     return s
@@ -69,11 +70,11 @@ def list_day(day: dt.date) -> dict[tuple[int, int], str]:
         try:
             resp = requests.get(url, timeout=60, headers={"User-Agent": "nightlights-pipeline/1.0"})
         except requests.RequestException as e:
-            print(f"  listing failed for {url}: {e}", flush=True)
+            print(f"  listing failed for {url}: {e}", file=sys.stderr, flush=True)
             continue
         if resp.status_code != 200 or "json" not in resp.headers.get("content-type", ""):
             print(f"  {day}: {label} listing answered {resp.status_code} "
-                  f"({resp.headers.get('content-type', '?')})", flush=True)
+                  f"({resp.headers.get('content-type', '?')})", file=sys.stderr, flush=True)
             continue
         payload = resp.json()
         items = payload.get("content", payload) if isinstance(payload, dict) else payload
@@ -87,7 +88,7 @@ def list_day(day: dt.date) -> dict[tuple[int, int], str]:
                 link = (it.get("downloadsLink") if isinstance(it, dict) else None) or f"{day_dir(base, product, day)}/{name}"
                 out[(int(m.group(1)), int(m.group(2)))] = link
         if out:
-            print(f"  {day}: {len(out)} tiles from the {label} archive", flush=True)
+            print(f"  {day}: {len(out)} tiles from the {label} archive", file=sys.stderr, flush=True)
             return out
     return {}
 
@@ -139,7 +140,7 @@ def _get(url: str, stream: bool = False, tries: int = 5):
             if attempt == tries - 1:
                 raise
             wait = 2 ** attempt * 5
-            print(f"  retry {attempt + 1} for {url} in {wait}s ({e})", flush=True)
+            print(f"  retry {attempt + 1} for {url} in {wait}s ({e})", file=sys.stderr, flush=True)
             time.sleep(wait)
 
 
