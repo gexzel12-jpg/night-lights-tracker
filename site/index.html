@@ -19,6 +19,7 @@
     <a href="#industry">Industry</a>
     <a href="#trends">Trends</a>
     <a href="#gdp">Lights vs GDP</a>
+    <a href="#cases">Cases</a>
     <a href="#movers">Movers</a>
     <a href="#countries">All countries</a>
     <a href="#method">Method</a>
@@ -187,6 +188,19 @@
     </div>
   </section>
 
+  <section id="cases" class="view" hidden>
+    <div class="hero wrap">
+      <p class="dateline">Cases</p>
+      <h1>When the lights told a different story</h1>
+      <p class="dek">Eight real episodes where satellite light, or other physical data, disagreed with the official numbers, and the markets that were exposed when the truth came out.</p>
+    </div>
+    <div class="wrap">
+      <div class="tabs" role="group" aria-label="Filter cases" id="case-tabs"></div>
+      <div id="case-list"></div>
+      <p class="note case-note">History, not trading signals. Light also changes for reasons that have nothing to do with the economy, like cloud, snow, LED street lights and power rationing. Nothing here is investment advice.</p>
+    </div>
+  </section>
+
   <section id="country" class="view" hidden>
     <div class="wrap band">
       <a href="#map" class="back" id="back">← World map</a>
@@ -210,6 +224,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="cases.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

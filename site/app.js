@@ -546,13 +546,14 @@ function route() {
   const hsh = location.hash.slice(1);
   const inView = hsh && !hsh.includes("/") ? document.getElementById(hsh)?.closest(".view")?.id : null;
   const view = hsh.startsWith("c-") || hsh.startsWith("s-") ? "country"
-    : ["industry", "gdp", "trends"].includes(hsh) ? hsh
-    : ["industry", "gdp", "trends"].includes(inView) ? inView : "home";
-  for (const v of ["home", "industry", "trends", "gdp", "country"]) $(v).hidden = v !== view;
+    : ["industry", "gdp", "trends", "cases"].includes(hsh) ? hsh
+    : ["industry", "gdp", "trends", "cases"].includes(inView) ? inView : "home";
+  for (const v of ["home", "industry", "trends", "gdp", "cases", "country"]) $(v).hidden = v !== view;
   document.querySelectorAll(".top nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + view));
   if (view === "country") { country(hsh.startsWith("s-") ? hsh.slice(2) : hsh.slice(2).toUpperCase(), hsh.startsWith("s-")); requestAnimationFrame(() => scrollTo(0, 0)); }
   else if (view === "industry") { current = null; requestAnimationFrame(() => scrollTo(0, 0)); siteMap(); }
   else if (view === "trends") { current = null; trends(); requestAnimationFrame(() => hsh === "trends" ? scrollTo(0, 0) : document.getElementById(hsh)?.scrollIntoView()); }
+  else if (view === "cases") { current = null; casesView(); requestAnimationFrame(() => hsh === "cases" ? scrollTo(0, 0) : document.getElementById(hsh)?.scrollIntoView()); }
   else if (view === "gdp") { current = null; requestAnimationFrame(() => scrollTo(0, 0)); gdpView(); }
   else { current = null; if (hsh) document.getElementById(hsh)?.scrollIntoView(); }
 }
