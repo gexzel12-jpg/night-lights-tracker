@@ -15,6 +15,8 @@ import requests
 
 from common import ARCHIVES, CACHE
 
+CLOUD = "https://data.laadsdaac.earthdatacloud.nasa.gov/prod-lads/VNP46A2"
+
 TILE_RE = re.compile(r"\.h(\d{2})v(\d{2})\.")
 
 
@@ -97,14 +99,17 @@ def download(day: dt.date, url: str) -> Path | None:
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
+    # LAADS now serves standard-archive files from Earthdata Cloud; the old archive URL only
+    # bounces to a browser sign-in. NRT files still come from the NRT server.
+    if "/VNP46A2/" in url and "nrt" not in url:
+        url = f"{CLOUD}/{name}"
     resp = _get(url, stream=True)
     if resp is None:
         return None
     if "text/html" in resp.headers.get("content-type", ""):
         raise SystemExit(
-            f"NASA sent a web page instead of {name}: the account behind EARTHDATA_TOKEN has not "
-            "accepted the LAADS data license yet. Sign in at https://ladsweb.modaps.eosdis.nasa.gov/ "
-            "and download any one file in the browser to accept it.")
+            f"NASA sent a web page instead of {name}, which means it did not accept EARTHDATA_TOKEN. "
+            "Copy your current token from urs.earthdata.nasa.gov (Generate Token) into the GitHub secret.")
     tmp = dest.with_suffix(".part")
     with open(tmp, "wb") as f:
         for chunk in resp.iter_content(1 << 20):
