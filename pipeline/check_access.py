@@ -7,6 +7,11 @@ import os
 import requests
 
 tok = (os.environ.get("EARTHDATA_TOKEN") or "").strip()
+_r = os.environ.get("EARTHDATA_TOKEN") or ""
+print("secret shape: length", len(_r), "| dots", _r.count("."), "| starts with 'Bearer'", _r.lower().lstrip().startswith("bearer"),
+      "| inner spaces", sum(c == " " for c in _r.strip()), "| newlines", _r.count("\n"),
+      "| quotes", _r.count('"') + _r.count("'"), "| starts eyJ", _r.strip().startswith("eyJ"),
+      "| non-ascii", sum(ord(c) > 127 for c in _r))
 AUTH = {"Authorization": f"Bearer {tok}"}
 UA = {"User-Agent": "nightlights-pipeline/1.0"}
 base = "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200/VNP46A2/2026/306"
