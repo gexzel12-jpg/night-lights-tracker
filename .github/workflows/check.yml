@@ -13,4 +13,4 @@ jobs:
       - run: pip install requests
       - env:
           EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
-        run: python pipeline/check_access.py
+        run: python pipeline/check_nrt.py
