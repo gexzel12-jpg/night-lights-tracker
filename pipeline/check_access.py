@@ -68,3 +68,19 @@ if tok:
     r = requests.get(url, headers={**UA, **AUTH}, allow_redirects=False, timeout=60)
     print("first hop with token:", r.status_code, "Location:", (r.headers.get("location") or "")[:120],
           "| cookies set:", list(r.cookies.keys()), "| www-authenticate:", r.headers.get("www-authenticate"))
+
+# Where does NASA's catalogue say VNP46A2 files live now?
+c = requests.get("https://cmr.earthdata.nasa.gov/search/granules.json",
+                 params={"short_name": "VNP46A2", "version": "2", "page_size": 1, "sort_key": "-start_date"}, timeout=60)
+print("cmr", c.status_code)
+for e in c.json().get("feed", {}).get("entry", [])[:1]:
+    print("cmr granule:", e.get("title"), "| provider:", e.get("data_center"))
+    for l in e.get("links", []):
+        if l.get("href", "").startswith("http") and ("data#" in l.get("rel", "") or l.get("href", "").endswith(".h5")):
+            print("cmr link:", l.get("href"))
+            if l["href"].endswith(".h5"):
+                s2 = requests.Session()
+                f = s2.get(l["href"], headers={**UA, **AUTH}, timeout=120, stream=True)
+                print("cmr link w/ token:", f.status_code, f.headers.get("content-type"), f.headers.get("content-length"),
+                      [(x.status_code, x.url.split('?')[0][:90]) for x in f.history])
+                f.close()
