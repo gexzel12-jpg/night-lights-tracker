@@ -84,3 +84,21 @@ for e in c.json().get("feed", {}).get("entry", [])[:1]:
                 print("cmr link w/ token:", f.status_code, f.headers.get("content-type"), f.headers.get("content-length"),
                       [(x.status_code, x.url.split('?')[0][:90]) for x in f.history])
                 f.close()
+
+# Token claims that are safe to show (no signature, no username)
+import base64, json as _j
+try:
+    pl = tok.split(".")[1]; pl += "=" * (-len(pl) % 4)
+    cl = _j.loads(base64.urlsafe_b64decode(pl))
+    print("claims:", {k: cl.get(k) for k in ("iss", "type", "exp", "iat", "identity_provider", "acr")},
+          "| length", len(tok), "| raw secret had surrounding whitespace/quotes:",
+          (os.environ.get("EARTHDATA_TOKEN") or "") != (os.environ.get("EARTHDATA_TOKEN") or "").strip().strip('"\''))
+except Exception as e:
+    print("claims: could not decode", type(e).__name__)
+cloud = "https://data.laadsdaac.earthdatacloud.nasa.gov/prod-lads/VNP46A2/VNP46A2.A2026306.h08v14.002.2026307141558.h5"
+for label, h in [("cloud token", {**UA, **AUTH}), ("cloud no token", UA)]:
+    f = requests.Session().get(cloud, headers=h, timeout=120, stream=True)
+    body = "" if "hdf" in (f.headers.get("content-type") or "") or f.ok else f.text[:200]
+    print(label, f.status_code, f.headers.get("content-type"), f.headers.get("content-length"),
+          [(x.status_code, x.url.split('?')[0][:80]) for x in f.history], body.replace("\n", " "))
+    f.close()
