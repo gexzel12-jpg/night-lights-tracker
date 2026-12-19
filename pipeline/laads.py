@@ -14,9 +14,9 @@ from pathlib import Path
 
 import requests
 
-from common import ARCHIVES, CACHE
+from common import ARCHIVES, CACHE, FULL_DAY_TILES, PRODUCT
 
-CLOUD = "https://data.laadsdaac.earthdatacloud.nasa.gov/prod-lads/VNP46A2"
+CLOUD = f"https://data.laadsdaac.earthdatacloud.nasa.gov/prod-lads/{PRODUCT}"
 
 TILE_RE = re.compile(r"\.h(\d{2})v(\d{2})\.")
 
@@ -100,9 +100,9 @@ def download(day: dt.date, url: str) -> Path | None:
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # LAADS now serves standard-archive files from Earthdata Cloud; the old archive URL only
-    # bounces to a browser sign-in. NRT files still come from the NRT server.
-    if "/VNP46A2/" in url and "nrt" not in url:
+    # LAADS serves archive files from Earthdata Cloud; the old archive URL only bounces to a
+    # browser sign-in.
+    if f"/{PRODUCT}/" in url:
         url = f"{CLOUD}/{name}"
     resp = _get(url, stream=True)
     if resp is None:
@@ -145,7 +145,7 @@ def _get(url: str, stream: bool = False, tries: int = 5):
 
 
 def latest_available_week(today: dt.date | None = None, max_back: int = 12) -> str | None:
-    """Newest ISO week whose seven days all have tiles in a NASA archive (standard lags ~6 weeks)."""
+    """Newest ISO week whose last day NASA has finished processing."""
     from common import iso_week_days, latest_complete_week, weeks_between
     newest = latest_complete_week(today)
     year, wk = newest.split("-W")
@@ -153,7 +153,7 @@ def latest_available_week(today: dt.date | None = None, max_back: int = 12) -> s
     oldest = f"{oldest_day.isocalendar()[0]}-W{oldest_day.isocalendar()[1]:02d}"
     for week in reversed(weeks_between(oldest, newest)):
         days = iso_week_days(week)
-        if list_day(days[-1]) and list_day(days[0]):
+        if len(list_day(days[-1])) >= FULL_DAY_TILES and list_day(days[0]):
             return week
     return None
 

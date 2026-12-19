@@ -88,8 +88,8 @@
       <h2>Method, and what it can't tell you</h2>
       <div class="method">
         <div>
-          <p>The light comes from NASA's Black Marble product (VNP46A2), built from the VIIRS day/night band on the Suomi NPP satellite. It passes over every point on Earth around 1:30 a.m. local time, at roughly 500 m resolution, and NASA has already corrected the images for moonlight and viewing angle.</p>
-          <p>Each Tuesday a script pulls every land tile for the previous Monday-to-Sunday week. It throws away any pixel-night that is cloudy, snowy or flagged as poor quality (fires, aurora, twilight). It averages each pixel over the nights that are left, then adds the pixels up inside each country's border, weighting by their true area.</p>
+          <p>The light comes from NASA's Black Marble product (VJ146A2), built from the VIIRS day/night band on the NOAA-20 satellite. NASA publishes it within a few days, so each week appears here soon after it ends. The satellite passes over every point on Earth around 1:30 a.m. local time, at roughly 500 m resolution, and NASA has already corrected the images for moonlight and viewing angle.</p>
+          <p>Every day a script checks whether NASA has finished the latest Monday-to-Sunday week, then pulls every land tile for it. It throws away any pixel-night that is cloudy, snowy or flagged as poor quality (fires, aurora, twilight). It averages each pixel over the nights that are left, then adds the pixels up inside each country's border, weighting by their true area.</p>
           <p>A single week is noisy. The number shown is a four-week average, and the change is measured against the same four weeks a year earlier so the seasons mostly cancel out.</p>
         </div>
         <div>
@@ -219,7 +219,7 @@
 
 <footer class="wrap foot">
   <p id="stamp"></p>
-  <p>NiteGDP.com. Satellite data: NASA Black Marble VNP46A2, LAADS DAAC. Borders: Natural Earth. Code and weekly data are open on GitHub.</p>
+  <p>NiteGDP.com. Satellite data: NASA Black Marble VJ146A2 (NOAA-20), LAADS DAAC. Borders: Natural Earth. Code and weekly data are open on GitHub.</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>

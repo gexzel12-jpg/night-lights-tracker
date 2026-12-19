@@ -3,14 +3,14 @@
 A global night lights tracker.
 
 A weekly, whole-globe tracker of nighttime light built from NASA's Black Marble satellite product.
-Every Tuesday a GitHub Actions job downloads the week that just ended's satellite tiles, cleans them,
+Every day a GitHub Actions job checks whether NASA has finished the latest week; when it has, it downloads that week's satellite tiles, cleans them,
 sums the light inside every country's borders and publishes a static website: a world map,
 year-on-year movers, a country table and a trend chart for each country.
 
 ## How it works
 
 ```
-NASA LAADS (VNP46A2 daily tiles, ~500 m)
+NASA LAADS (VJ146A2 NOAA-20 daily tiles, ~500 m, via Earthdata Cloud)
    │  pipeline/process_week.py   8 parallel shards, one ISO week
    │    keep pixel-nights that are high quality, confidently clear, snow-free
    │    average each pixel over the week's clear nights
@@ -75,7 +75,7 @@ official GDP isn't available for most countries from one free feed, which is why
 5. **Backfill history** (needed for the year-on-year figures): Actions → *Backfill past weeks* →
    Run workflow, a few months at a time (for example `2025-W01` to `2025-W08`). About 60 weeks gives
    a full year of comparisons.
-6. The **weekly run** then happens by itself every Tuesday at 06:00 UTC. You can also start it by hand
+6. The **weekly run** then happens by itself every day at 06:00 UTC. You can also start it by hand
    from Actions → *Weekly night lights update*.
 
 Until the first real run, `site/data/` holds **sample data** (marked with a banner on the site),
@@ -102,11 +102,11 @@ python -m pytest -q tests
 
 The code was built and tested offline. On the first real run, check:
 
-* the LAADS listing format (`<day>.json`) and archive path for Collection 2 (`allData/5200/VNP46A2`);
+* the LAADS listing format (`<day>.json`) and archive path for Collection 2 (`allData/5200/VJ146A2`);
 * the download volume and runtime per shard (estimated at roughly 10–60 GB a week across all shards);
-* Recent weeks come from NASA's near-real-time archive (VNP46A2_NRT), which keeps only the last ~10
-  days; the standard archive is final but runs about six weeks behind. Re-run the backfill for a
-  week once the standard archive has it to replace the near-real-time numbers.
+* VJ146A2 (NOAA-20) starts in January 2018 and arrives within ~2-3 days. For 2012-2017 run the
+  backfill with `NL_PRODUCT=VNP46A2` (Suomi NPP) into a separate series and calibrate on the overlap;
+  never mix the two satellites in one series.
 
 ## Ideas for next steps
 
@@ -114,4 +114,4 @@ The code was built and tested offline. On the first real run, check:
 * Watchlists of cities or ports, using small circles instead of borders.
 * A weekly "biggest movers" note generated from `summary.json`.
 
-Data: NASA Black Marble (VNP46A2) via LAADS DAAC. Borders: Natural Earth (public domain).
+Data: NASA Black Marble (VJ146A2, NOAA-20) via LAADS DAAC. Borders: Natural Earth (public domain).

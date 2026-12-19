@@ -12,15 +12,13 @@ CACHE = Path(os.environ.get("NL_CACHE", ROOT / ".cache"))
 DATA = Path(os.environ.get("NL_DATA", ROOT / "data"))            # weekly country tables (committed)
 SITE_DATA = Path(os.environ.get("NL_SITE_DATA", ROOT / "site" / "data"))
 
-# NASA Black Marble, VIIRS/NPP daily nighttime lights, Collection 2 (archive set 5200).
-# Archives are tried in order for each day: the standard archive is final but runs ~6 weeks
-# behind; the near-real-time (NRT) archive has the last ~10 days only. Recent weeks therefore
-# come from NRT and can be replaced by the standard product later with the backfill job.
-ARCHIVES = [
-    ("standard", "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200", "VNP46A2"),
-    ("nrt", "https://nrt3.modaps.eosdis.nasa.gov/archive/allData/5200", "VNP46A2_NRT"),
-]
-PRODUCT = "VNP46A2"  # file name prefix shared by both archives
+# NASA Black Marble daily nighttime lights, Collection 2 (archive set 5200).
+# Default product is VJ146A2 (NOAA-20 satellite): final-quality files arrive within ~2-3 days
+# and the record starts in January 2018. VNP46A2 (Suomi NPP) goes back to January 2012 but its
+# archive now runs about 6 weeks behind. Pick one with NL_PRODUCT; never mix them in one series.
+PRODUCT = os.environ.get("NL_PRODUCT", "VJ146A2")
+ARCHIVES = [("standard", "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/5200", PRODUCT)]
+FULL_DAY_TILES = 500  # a finished day has ~540 land tiles; fewer means NASA is still processing it
 
 # Black Marble tiles: 10 x 10 degrees, 2400 x 2400 pixels of 15 arc-seconds.
 TILE_PX = 2400

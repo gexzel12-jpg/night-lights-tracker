@@ -48,7 +48,7 @@ class LocalSource:
 
     def __init__(self, folder: Path):
         self.files: dict[tuple[str, int, int], Path] = {}
-        for p in Path(folder).glob(f"{PRODUCT}*.h5"):
+        for p in Path(folder).glob("*.h5"):
             m = TILE_RE.search(p.name)
             if m:
                 self.files[(m.group(1), int(m.group(2)), int(m.group(3)))] = p

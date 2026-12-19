@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CACHE, DATA, PREVIEW_FACTOR, SITE_DATA, TILE_PX, iso_week_days, load_sites, r, write_json  # noqa: E402
+from common import PRODUCT, CACHE, DATA, PREVIEW_FACTOR, SITE_DATA, TILE_PX, iso_week_days, load_sites, r, write_json  # noqa: E402
 from zones import countries  # noqa: E402
 
 FIELDS = ("land_km2", "obs_km2", "light", "clear_km2_nights", "possible_km2_nights")
@@ -56,6 +56,7 @@ def merge(week: str, partial: Path) -> dict:
     days = iso_week_days(week)
     out = {
         "week": week,
+        "product": PRODUCT,
         "start": days[0].isoformat(),
         "end": days[-1].isoformat(),
         "days_available": days_available,

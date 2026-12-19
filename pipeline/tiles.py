@@ -1,4 +1,4 @@
-"""Read one Black Marble VNP46A2 tile and keep only trustworthy pixels.
+"""Read one Black Marble VJ146A2/VNP46A2 tile and keep only trustworthy pixels.
 
 A pixel-night is kept when all of these hold:
   * Mandatory_Quality_Flag == 0 (high quality, persistent light: drops fires, glint, aurora,
@@ -60,6 +60,8 @@ def read_clear_radiance(path: Path) -> np.ndarray:
     cloud_bits = (cloud.astype(np.uint16) >> 6) & 0b11
     ok = (
         (raw != fill)
+        & np.isfinite(raw)
+        & (raw >= 0)
         & (quality == 0)
         & np.isin(cloud_bits, ACCEPT_CLOUD)
         & (cloud != 65535)
