@@ -59,18 +59,29 @@ def day_dir(base: str, product: str, day: dt.date) -> str:
     return f"{base}/{product}/{day.year}/{day.timetuple().tm_yday:03d}"
 
 
-def list_day(day: dt.date) -> dict[tuple[int, int], str]:
+def list_day(day: dt.date, strict: bool = False) -> dict[tuple[int, int], str]:
     """Map (h, v) -> download URL for every tile of `day`, from the first archive that has it.
 
     Listings are public, so they are fetched without the token (LAADS answers 401 to a listing
     request that carries a token it won't accept, which would hide whether data exists).
+    With strict=True a listing that can't be reached at all raises instead of reading as "no data",
+    so a runner with a broken network fails (and can be re-run) rather than publishing a week
+    with tiles missing.
     """
     for label, base, product in ARCHIVES:
         url = day_dir(base, product, day) + ".json"
-        try:
-            resp = requests.get(url, timeout=60, headers={"User-Agent": "nightlights-pipeline/1.0"})
-        except requests.RequestException as e:
-            print(f"  listing failed for {url}: {e}", file=sys.stderr, flush=True)
+        resp = None
+        for attempt in range(4):
+            try:
+                resp = requests.get(url, timeout=60, headers={"User-Agent": "nightlights-pipeline/1.0"})
+                break
+            except requests.RequestException as e:
+                print(f"  listing failed for {url} (try {attempt + 1}): {e}", file=sys.stderr, flush=True)
+                if attempt < 3:
+                    time.sleep(10 * (attempt + 1))
+        if resp is None:
+            if strict:
+                raise SystemExit(f"Could not reach the NASA listing for {day}; stopping this shard.")
             continue
         if resp.status_code != 200 or "json" not in resp.headers.get("content-type", ""):
             print(f"  {day}: {label} listing answered {resp.status_code} "
@@ -125,6 +136,12 @@ def _get(url: str, stream: bool = False, tries: int = 5):
             resp = session().get(url, stream=stream, timeout=120)
             if resp.status_code == 404:
                 return None
+            if resp.status_code == 403 and attempt < tries - 1:
+                # Earthdata Cloud sometimes answers a one-off 403 to a good token; try again.
+                wait = 2 ** attempt * 5
+                print(f"  403 for {url.split('?')[0]}, retry {attempt + 1} in {wait}s", file=sys.stderr, flush=True)
+                time.sleep(wait)
+                continue
             if resp.status_code in (401, 403):
                 hops = " -> ".join(r.url.split("?")[0] for r in resp.history) or "no redirects"
                 raise SystemExit(

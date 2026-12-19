@@ -34,7 +34,7 @@ class LaadsSource:
         self.laads = laads
 
     def listing(self, day: dt.date) -> dict[tuple[int, int], str]:
-        return self.laads.list_day(day)
+        return self.laads.list_day(day, strict=True)
 
     def fetch(self, day: dt.date, url: str) -> Path | None:
         return self.laads.download(day, url)
