@@ -22,7 +22,6 @@
     <a href="#cases">Cases</a>
     <a href="#movers">Movers</a>
     <a href="#countries">All countries</a>
-    <a href="#method">Method</a>
   </nav>
 </header>
 
@@ -84,25 +83,6 @@
       <p class="note">Brightness in nW/cm²/sr, four-week average. "Seen" is the share of the country's land that had at least one clear night this week; under 40% and the week is left out of the average.</p>
     </section>
 
-    <section class="wrap band" id="method">
-      <h2>Method, and what it can't tell you</h2>
-      <div class="method">
-        <div>
-          <p>The light comes from NASA's Black Marble product (VJ146A2), built from the VIIRS day/night band on the NOAA-20 satellite. NASA publishes it within a few days, so each week appears here soon after it ends. The satellite passes over every point on Earth around 1:30 a.m. local time, at roughly 500 m resolution, and NASA has already corrected the images for moonlight and viewing angle.</p>
-          <p>Every day a script checks whether NASA has finished the latest Monday-to-Sunday week, then pulls every land tile for it. It throws away any pixel-night that is cloudy, snowy or flagged as poor quality (fires, aurora, twilight). It averages each pixel over the nights that are left, then adds the pixels up inside each country's border, weighting by their true area.</p>
-          <p>A single week is noisy. The number shown is a four-week average, and the change is measured against the same four weeks a year earlier so the seasons mostly cancel out.</p>
-        </div>
-        <div>
-          <h3>Caveats</h3>
-          <ul>
-            <li>In rainy seasons, tropical countries can go weeks with too little clear sky to measure.</li>
-            <li>North of about 55°, summer nights never get dark enough, so those weeks are blank.</li>
-            <li>Snow is filtered out, but patchy snow can still brighten a reading.</li>
-            <li>Light tracks electrification and activity together. Brighter doesn't simply mean richer, and darker can mean better street lighting as easily as a blackout.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
   </section>
 
   <section id="industry" class="view" hidden>
