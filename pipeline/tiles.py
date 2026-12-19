@@ -50,9 +50,12 @@ def read_clear_radiance(path: Path) -> np.ndarray:
     with h5py.File(path, "r") as f:
         rad_ds = _find(f, RADIANCE)
         raw = rad_ds[()]
-        scale = _attr(rad_ds, "scale_factor", 0.1)
+        # Integer files (VNP46A2) store radiance x10; float files (VJ146A2) store it directly.
+        # Some VJ146A2 files carry no scale attribute at all, so the default must follow the type.
+        is_int = np.issubdtype(raw.dtype, np.integer)
+        scale = _attr(rad_ds, "scale_factor", 0.1 if is_int else 1.0)
         offset = _attr(rad_ds, "add_offset", 0.0)
-        fill = _attr(rad_ds, "_FillValue", 65535)
+        fill = _attr(rad_ds, "_FillValue", 65535 if is_int else -999.9)
         quality = _find(f, QUALITY)[()]
         cloud = _find(f, CLOUD)[()]
         snow = _find(f, SNOW)[()]
