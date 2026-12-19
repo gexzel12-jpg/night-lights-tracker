@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: nightlights
+  group: nightlights-backfill
   cancel-in-progress: false
 
 jobs:
@@ -67,4 +67,4 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data site/data
           git commit -m "Backfill ${{ inputs.start }} to ${{ inputs.end }}" || echo "No changes"
-          git pull --rebase && git push
+          for i in 1 2 3 4; do git pull --rebase -X theirs && git push && break; sleep $((i*10)); done
