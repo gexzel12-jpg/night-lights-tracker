@@ -8,6 +8,14 @@ on:
       start: { description: "First ISO week, e.g. 2025-W01", required: true }
       end:   { description: "Last ISO week, e.g. 2025-W08", required: true }
       from_run: { description: "Optional: only merge the slices saved by this earlier run id", required: false, default: "" }
+      product: { description: "VJ146A2 (NOAA-20, the site's series) or VNP46A2 (Suomi NPP, kept apart in data/vnp46a2)", required: false, default: "VJ146A2" }
+
+# Suomi NPP weeks go to data/vnp46a2/weeks and never touch the website files, so the two
+# satellites' series stay separate until they are calibrated against each other.
+env:
+  NL_PRODUCT: ${{ inputs.product }}
+  NL_DATA: ${{ inputs.product == 'VJ146A2' && 'data' || 'data/vnp46a2' }}
+  NL_SITE_DATA: ${{ inputs.product == 'VJ146A2' && 'site/data' || '.cache/site-scratch' }}
 
 permissions:
   contents: write
@@ -71,13 +79,13 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           # Commit only the per-week files, then rebuild the shared site files on top of the newest
           # main, so runs that finish close together never fight over summary/history.
-          git add data site/data/lights
+          git add "$NL_DATA" site/data/lights
           git commit -m "Backfill ${{ inputs.start }} to ${{ inputs.end }}" || echo "No changes"
           for i in 1 2 3 4 5; do
             git checkout -- site/data 2>/dev/null || true
             git pull --rebase -X theirs || { git rebase --abort; sleep $((i*10)); continue; }
             BASE=$(git rev-parse HEAD)
-            python pipeline/build_site.py
+            if [ "$NL_PRODUCT" = "VJ146A2" ]; then python pipeline/build_site.py; fi
             git add site/data
             git commit -m "Rebuild site data after backfill ${{ inputs.start }}" || true
             git push && break
