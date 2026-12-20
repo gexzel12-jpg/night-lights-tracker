@@ -1,0 +1,22 @@
+name: Retry failed backfill slices
+
+# Some GitHub runners can't reach NASA at all; the slice stops at once (by design) and the
+# year's merge is skipped. Re-run just the failed slices automatically, up to two more times.
+on:
+  workflow_run:
+    workflows: ["Backfill past weeks"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 60
+          gh api -X POST "repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}/rerun-failed-jobs"
