@@ -52,12 +52,12 @@
       <div class="mapwrap"><svg id="worldmap" role="img" aria-label="World map of night lights"></svg>
         <div id="tip" class="tip" hidden></div>
       </div>
-      <figcaption class="wrap">Radiance averaged over the week's clear nights, about 9 km per pixel. Drag the slider to go back through the past year. Drag and scroll the map to zoom; click a country for its history.</figcaption>
+      <figcaption class="wrap">Radiance averaged over the week's clear nights, about 9 km per pixel. The far north and the Southern Ocean are left dark, where aurora and twilight drown out city lights. Drag the slider to go back through the past year. Drag or pinch the map to zoom; tap or click a country for its history, or <a href="#countries">see every country in the table</a>.</figcaption>
     </figure>
 
     <section class="wrap band" id="movers">
       <h2>Who got brighter, who went darker</h2>
-      <p class="note">Four-week average against the same four weeks last year. Countries under 5,000 km², very dark ones and those hidden by cloud are left out, because a few pixels can swing them wildly.</p>
+      <p class="note">Four-week average against the same four weeks last year, net of the worldwide drift. Only countries seen clearly in at least three of the last four weeks make the list. Small, very dark or cloudy countries, places in their high-latitude winter and changes too large to be believable (over 75%) are left out, because snow, cloud or a few pixels can swing them wildly.</p>
       <div class="movers">
         <div><h3>Brighter</h3><ol id="risers" class="rank"></ol></div>
         <div><h3>Darker</h3><ol id="fallers" class="rank"></ol></div>
@@ -74,13 +74,14 @@
           <thead><tr>
             <th data-k="name">Country</th>
             <th data-k="trend" class="num">Brightness</th>
-            <th data-k="yoy" class="num">On a year ago</th>
-            <th data-k="coverage" class="num">Seen</th>
+            <th data-k="yoy" class="num">vs last year</th>
+            <th data-k="coverage" class="num">Clear view</th>
           </tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p class="note">Brightness in nW/cm²/sr, four-week average. "Seen" is the share of the country's land that had at least one clear night this week; under 40% and the week is left out of the average.</p>
+      <button id="more" type="button" class="more" hidden></button>
+      <p class="note">Brightness in nW/cm²/sr, four-week average. "vs last year" is net of the worldwide drift, and is left blank when cloud or snow hid most of a country this week. "Clear view" is the share of the country's land that had at least one clear night this week; under 40% and the week is left out of the average. * marks countries in their high-latitude winter, when snow and long nights make readings less reliable.</p>
     </section>
 
   </section>
@@ -98,7 +99,7 @@
         <output id="i-weeklabel" for="i-week" class="weeklabel"></output>
       </div>
       <svg id="sitemap" role="img" aria-label="Map of tracked industrial sites"></svg>
-      <figcaption class="wrap"><span class="sw" style="background:#26c06a"></span> brighter than a year ago &nbsp; <span class="sw" style="background:#f0524a"></span> darker &nbsp; <span class="sw" style="background:#8a857a"></span> not enough clear nights. Drag the slider to go back through the past year; click a dot for its history.</figcaption>
+      <figcaption class="wrap"><span class="sym up">▲</span> brighter than a year ago &nbsp; <span class="sym down">▼</span> darker &nbsp; <span class="sym dim">●</span> not seen clearly. Drag the slider to go back through the past year; tap or click a marker for its history.</figcaption>
     </figure>
     <div class="wrap">
       <div id="i-groups" class="groups"></div>
