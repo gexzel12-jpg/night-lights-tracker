@@ -39,7 +39,29 @@ def quality(cov: float | None) -> str:
 
 def load_weeks() -> list[dict]:
     files = sorted((DATA / "weeks").glob("*.json"))
-    return [json.loads(p.read_text()) for p in files]
+    weeks = [json.loads(p.read_text()) for p in files]
+    return older_weeks(weeks[0]["week"] if weeks else "9999") + weeks
+
+
+def older_weeks(before: str) -> list[dict]:
+    """Suomi NPP weeks from before NOAA-20's record, scaled to NOAA-20 brightness."""
+    cal_path = DATA / "calibration_vnp46a2.json"
+    if not cal_path.exists():
+        return []
+    cal = json.loads(cal_path.read_text())
+    out = []
+    for p in sorted((DATA / "vnp46a2" / "weeks").glob("*.json")):
+        if p.stem >= before:
+            break
+        w = json.loads(p.read_text())
+        li = w["fields"].index("light")
+        for group in ("countries", "sites"):
+            factors = cal.get(group, {})
+            for code, row in w.get(group, {}).items():
+                if row[li] is not None:
+                    row[li] = row[li] * factors.get(code, cal["default"])
+        out.append(w)
+    return out
 
 
 def build(sample_note: str | None = None) -> dict:
