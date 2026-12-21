@@ -1,0 +1,46 @@
+name: Build monthly map pictures
+
+# One-off: turn the week previews saved by past backfill runs into one picture per month, so the
+# map's week slider can reach back to 2012. Each entry is RUN_ID or RUN_ID@FIRST:LAST (weeks to skip).
+on:
+  workflow_dispatch:
+    inputs:
+      runs: { description: "Space-separated backfill run ids, oldest data first", required: true }
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: nightlights-backfill
+  cancel-in-progress: false
+
+jobs:
+  months:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for entry in ${{ inputs.runs }}; do
+            id=${entry%@*}; skip=""; [ "$entry" != "$id" ] && skip=${entry#*@}
+            echo "== run $id (skip: ${skip:-none})"
+            rm -rf /tmp/part && mkdir -p /tmp/part
+            gh run download "$id" -R "${{ github.repository }}" -p 'backfill-*' -D /tmp/dl
+            for d in /tmp/dl/backfill-*; do cp -r "$d"/. /tmp/part/; done
+            rm -rf /tmp/dl
+            python pipeline/month_previews.py add --partial /tmp/part ${skip:+--skip $skip}
+          done
+          python pipeline/month_previews.py write
+          du -sh site/data/lights/m
+      - run: |
+          git config user.name "night-lights-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add site/data/lights/m
+          git commit -m "Monthly map pictures for the slider (2012 to now)" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase -X theirs && git push && break; sleep $((i*10)); done

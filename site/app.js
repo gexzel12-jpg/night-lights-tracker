@@ -96,7 +96,8 @@ function weekText(i) {
 function makeSlider(p, onChange) {
   // p is the id prefix: "" for the world map, "i-" for the industry map
   const r = $(p + "week"), btn = $(p + "play"), lab = $(p + "weeklabel"), last = H.weeks.length - 1, lw = new Set(S.lights_weeks || []);
-  const found = H.weeks.findIndex(w => lw.has(w)), first = found >= 0 ? found : last;
+  const lm = new Set(S.lights_months || []);
+  const found = H.weeks.findIndex(w => lw.has(w) || lm.has(weekMonth(w))), first = found >= 0 ? found : last;
   let timer = null;
   r.min = first; r.max = last; r.value = last;
   $(p + "timebar").hidden = first === last;
@@ -107,14 +108,19 @@ function makeSlider(p, onChange) {
     if (timer) return stop();
     if (+r.value >= last) r.value = first;
     btn.textContent = "Pause";
-    timer = setInterval(() => { r.value = +r.value + 1; go(); if (+r.value >= last) stop(); }, 650);
+    // older years only have one picture a month, so play them a month at a time
+    timer = setInterval(() => { r.value = Math.min(last, +r.value + (lw.has(H.weeks[+r.value]) ? 1 : 4)); go(); if (+r.value >= last) stop(); }, 650);
     go();
   });
   lab.textContent = weekText(last);
 }
+function weekMonth(wk) { const d = isoMonday(wk); d.setUTCDate(d.getUTCDate() + 3); return d.toISOString().slice(0, 7); }
 function lightsHref(i) {
   const wk = H.weeks[i];
-  return i === H.weeks.length - 1 || !(S.lights_weeks || []).includes(wk) ? "data/lights.png" : `data/lights/${wk}.png`;
+  if (i === H.weeks.length - 1) return "data/lights.png";
+  if ((S.lights_weeks || []).includes(wk)) return `data/lights/${wk}.png`;
+  if ((S.lights_months || []).includes(weekMonth(wk))) return `data/lights/m/${weekMonth(wk)}.webp`;
+  return "data/lights.png";
 }
 function setupSlider() {
   wi = H.weeks.length - 1;

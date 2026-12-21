@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (DATA, FAIR_COVERAGE, GOOD_COVERAGE, SITE_DATA, SITES, load_sites, r,  # noqa: E402
+from common import (iso_week_days, DATA, FAIR_COVERAGE, GOOD_COVERAGE, SITE_DATA, SITES, load_sites, r,  # noqa: E402
                     same_week_last_year, write_json)
 from zones import countries  # noqa: E402
 
@@ -41,6 +41,18 @@ def load_weeks() -> list[dict]:
     files = sorted((DATA / "weeks").glob("*.json"))
     weeks = [json.loads(p.read_text()) for p in files]
     return older_weeks(weeks[0]["week"] if weeks else "9999") + weeks
+
+
+def keep_as_month_picture(png: Path) -> None:
+    """Before an old weekly picture is dropped, keep it as its month's slider picture if that month has none."""
+    from PIL import Image
+    thursday = iso_week_days(png.stem)[3]
+    dest = SITE_DATA / "lights" / "m" / f"{thursday:%Y-%m}.webp"
+    if dest.exists():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.open(png).convert("RGBA")
+    im.resize((1440, 720)).save(dest, quality=80, method=4)
 
 
 def older_weeks(before: str) -> list[dict]:
@@ -144,6 +156,7 @@ def build(sample_note: str | None = None) -> dict:
         if p.stem in keep:
             lights_weeks.append(p.stem)
         else:
+            keep_as_month_picture(p)
             p.unlink()
     gdp = gdp_compare(weeks, out_countries)
     for code, rows in gdp.pop("by_country").items():
@@ -163,6 +176,7 @@ def build(sample_note: str | None = None) -> dict:
         "site_kinds": json.loads(SITES.read_text()).get("kinds", {}) if SITES.exists() else {},
         "sites": out_sites,
         "lights_weeks": lights_weeks,
+        "lights_months": sorted(p.stem for p in (SITE_DATA / "lights" / "m").glob("*.webp")),
         "gdp": gdp,
     }
     write_json(SITE_DATA / "summary.json", summary)
