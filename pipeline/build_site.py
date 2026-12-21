@@ -26,7 +26,7 @@ ROLL = 4
 MIN_USABLE = 2
 MOVER_MIN_KM2 = 5_000      # skip micro-states for the movers list: a few pixels swing them
 MOVER_MIN_BRIGHTNESS = 0.3  # nW/cm^2/sr; very dark countries have noisy ratios
-HISTORY_WEEKS = 156
+HISTORY_WEEKS = 10_000  # keep every loaded week (2018 to now)
 LIGHTS_WEEKS = 52
 MIN_GDP_WEEKS = 12
 
