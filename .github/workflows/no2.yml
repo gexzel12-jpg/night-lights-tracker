@@ -2,9 +2,6 @@ name: Import monthly NO2
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-ydh3nq]
-    paths: [pipeline/no2_*.py, .github/workflows/no2.yml]
 
 permissions:
   contents: write
