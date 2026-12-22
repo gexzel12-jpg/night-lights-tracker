@@ -43,7 +43,8 @@ so tiny or very dark places don't dominate the list with noise.
 year-on-year figures for the land inside each circle (sea pixels are skipped, which matters for ports).
 Add, remove or move sites by editing that file; the next run picks them up. The centre points were
 set by hand and are approximate, so check each one on a map before quoting a figure. A site that is
-added later has no history until the backfill job is run again for past weeks.
+added or moved later has no history until *Backfill one industry site* is run for it (Actions tab,
+with the site's id).
 
 ### Lights vs GDP
 

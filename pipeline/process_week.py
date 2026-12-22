@@ -93,12 +93,14 @@ def site_windows(h: int, v: int, sites: list[dict]):
             yield i, slice(r0, r1), slice(c0, c1), mask
 
 
-def process(week: str, shard: int, nshards: int, source, out_dir: Path, workers: int = 4) -> Path:
+def process(week: str, shard: int, nshards: int, source, out_dir: Path, workers: int = 4,
+            only: set[tuple[int, int]] | None = None) -> Path:
+    """Measure one shard of a week. `only` limits the run to those tiles (used by backfill_site.py)."""
     days = iso_week_days(week)
     listings = {d: source.listing(d) for d in days}
     days_available = sum(1 for d in days if listings[d])
     tiles = sorted({t for lst in listings.values() for t in lst})
-    mine = [t for t in tiles if t[0] % nshards == shard]
+    mine = [t for t in tiles if t[0] % nshards == shard and (only is None or t in only)]
     print(f"{week}: {days_available}/7 days published, {len(tiles)} tiles, shard {shard}/{nshards} -> {len(mine)} tiles",
           flush=True)
 
