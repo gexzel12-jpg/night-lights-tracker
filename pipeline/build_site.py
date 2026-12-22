@@ -78,7 +78,39 @@ def median(xs: list[float]) -> float | None:
 def load_weeks() -> list[dict]:
     files = sorted((DATA / "weeks").glob("*.json"))
     weeks = [json.loads(p.read_text()) for p in files]
+    fill_gaps(weeks)
     return older_weeks(weeks[0]["week"] if weeks else "9999") + weeks
+
+
+# NOAA-20 weeks where NASA's archive is missing tiles; Suomi NPP saw them, so its calibrated
+# rows stand in wherever it observed clearly more of a place.
+GAP_WEEKS = ("2024-W07", "2024-W19")
+
+
+def fill_gaps(weeks: list[dict]) -> None:
+    cal_path = DATA / "calibration_vnp46a2.json"
+    if not cal_path.exists():
+        return
+    cal = json.loads(cal_path.read_text())
+    for w in weeks:
+        if not GAP_WEEKS[0] <= w["week"] <= GAP_WEEKS[1]:
+            continue
+        p = DATA / "vnp46a2" / "weeks" / f"{w['week']}.json"
+        if not p.exists():
+            continue
+        alt = json.loads(p.read_text())
+        li, oi = alt["fields"].index("light"), alt["fields"].index("obs_km2")
+        for group in ("countries", "sites"):
+            factors = cal.get(group, {})
+            mine = w.setdefault(group, {})
+            for code, row in alt.get(group, {}).items():
+                have = mine.get(code)
+                if have and have[oi] >= 0.8 * row[oi]:
+                    continue
+                row = list(row)
+                if row[li] is not None:
+                    row[li] = row[li] * factors.get(code, cal["default"])
+                mine[code] = row
 
 
 def keep_as_month_picture(png: Path) -> None:
