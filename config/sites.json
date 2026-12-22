@@ -6,7 +6,7 @@
     "energy": "Oil, gas and mining"
   },
   "sites": [
-    {"id": "shanghai-yangshan", "name": "Shanghai, Yangshan port", "kind": "port", "country": "CHN", "lat": 30.62, "lon": 122.06, "radius_km": 20},
+    {"id": "shanghai-yangshan", "name": "Shanghai, Yangshan port (Lingang shore)", "kind": "port", "country": "CHN", "lat": 30.86, "lon": 121.95, "radius_km": 20, "_note": "Yangshan itself is on islands that Natural Earth leaves out, so the circle sits on the Lingang shore at the end of the Donghai Bridge"},
     {"id": "ningbo-beilun", "name": "Ningbo-Zhoushan, Beilun", "kind": "port", "country": "CHN", "lat": 29.93, "lon": 121.85, "radius_km": 15},
     {"id": "shenzhen-yantian", "name": "Shenzhen, Yantian", "kind": "port", "country": "CHN", "lat": 22.57, "lon": 114.27, "radius_km": 12},
     {"id": "singapore", "name": "Singapore, Tuas and Pasir Panjang", "kind": "port", "country": "SGP", "lat": 1.28, "lon": 103.72, "radius_km": 15},
