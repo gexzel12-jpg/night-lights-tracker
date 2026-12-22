@@ -6,12 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       site: { description: "Site id from config/sites.json, e.g. shanghai-yangshan", required: true }
-  push:
-    branches: [claude/project-thread-ydh3nq]
-    paths: [.github/workflows/backfill-site.yml]
 
 env:
-  SITE: ${{ inputs.site || 'shanghai-yangshan' }}
+  SITE: ${{ inputs.site }}
 
 permissions:
   contents: write

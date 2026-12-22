@@ -82,8 +82,13 @@ def main() -> None:
     k, n = map(int, a.shard.split("/"))
     weeks = sorted(p.stem for p in (DATA / "weeks").glob("*.json"))[k::n]
     with ProcessPoolExecutor(a.jobs) as pool:
-        for f in [pool.submit(measure, w, a.site, a.local) for w in weeks]:
-            f.result()
+        jobs = [pool.submit(measure, w, a.site, a.local) for w in weeks]
+        try:
+            for f in jobs:
+                f.result()
+        except BaseException:  # e.g. this runner can't reach NASA: stop now so the shard can be re-run
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
 
 
 if __name__ == "__main__":

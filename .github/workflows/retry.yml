@@ -4,7 +4,7 @@ name: Retry failed backfill slices
 # year's merge is skipped. Re-run just the failed slices automatically, up to two more times.
 on:
   workflow_run:
-    workflows: ["Backfill past weeks"]
+    workflows: ["Backfill past weeks", "Backfill one industry site"]
     types: [completed]
 
 permissions:
