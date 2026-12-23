@@ -38,6 +38,16 @@ def test_end_to_end(tmp_path):
     assert c["FRA"]["yoy"] is None                     # no year-ago data yet
     assert (tmp_path / "site/lights.png").stat().st_size > 0
 
+    # A one-site backfill restores a missing row exactly and leaves everything else alone.
+    path = tmp_path / "data/weeks/2026-W49.json"
+    original = path.read_text()
+    cut = json.loads(original)
+    del cut["sites"]["rotterdam"]
+    path.write_text(json.dumps(cut))
+    run(["pipeline/backfill_site.py", "--site", "rotterdam", "--shard", "1/2", "--local", str(fx)], env)
+    run(["pipeline/backfill_site.py", "--site", "rotterdam", "--merge"], env)
+    assert json.loads(path.read_text()) == json.loads(original)
+
     # Industrial sites: circles inside the fixture tiles are measured, land only.
     rot = dict(zip(wk["fields"], wk["sites"]["rotterdam"]))
     import math

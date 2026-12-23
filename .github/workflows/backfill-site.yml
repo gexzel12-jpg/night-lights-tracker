@@ -1,0 +1,71 @@
+name: Backfill one industry site
+
+# Run by hand after adding or moving a site in config/sites.json. Only that site's satellite tiles
+# are downloaded, so all of 2012 to now takes well under an hour.
+on:
+  workflow_dispatch:
+    inputs:
+      site: { description: "Site id from config/sites.json, e.g. shanghai-yangshan", required: true }
+
+env:
+  SITE: ${{ inputs.site }}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightlights-backfill
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Measure NOAA-20 and Suomi NPP weeks
+        env:
+          EARTHDATA_TOKEN: ${{ secrets.EARTHDATA_TOKEN }}
+        run: |
+          python -c "import sys; sys.path.insert(0,'pipeline'); from zones import countries; countries()"
+          NL_PRODUCT=VJ146A2 NL_DATA=data python pipeline/backfill_site.py --site "$SITE" --shard ${{ matrix.shard }}/16
+          NL_PRODUCT=VNP46A2 NL_DATA=data/vnp46a2 python pipeline/backfill_site.py --site "$SITE" --shard ${{ matrix.shard }}/16
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-${{ matrix.shard }}
+          path: .cache/site/
+          include-hidden-files: true
+          retention-days: 7
+
+  merge:
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: site-*
+          path: .cache/site/
+          merge-multiple: true
+      - run: |
+          NL_PRODUCT=VJ146A2 NL_DATA=data python pipeline/backfill_site.py --site "$SITE" --merge
+          NL_PRODUCT=VNP46A2 NL_DATA=data/vnp46a2 python pipeline/backfill_site.py --site "$SITE" --merge
+          python pipeline/calibrate_vnp.py
+          python pipeline/build_site.py
+      - run: |
+          git config user.name "night-lights-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data site/data
+          git commit -m "Add history for $SITE" || exit 0
+          git pull --rebase
+          git push
